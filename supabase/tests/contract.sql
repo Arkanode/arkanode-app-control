@@ -1,0 +1,159 @@
+-- Run only against a local test project. The fixtures and hooks roll back.
+begin;
+set local plpgsql.check_asserts = on;
+set local timezone = 'UTC';
+
+insert into auth.users (id,email) values
+  ('72000000-0000-4000-8000-000000000001','admin@example.invalid'),
+  ('72000000-0000-4000-8000-000000000002','reader@example.invalid');
+insert into app_control_private.admins (user_id,app_id)
+  values ('72000000-0000-4000-8000-000000000001','com.example.contract');
+
+create function pg_temp.reject_audit() returns trigger language plpgsql as $$
+begin
+  if current_setting('test.fail_audit',true) = 'on' then
+    raise exception 'Test audit failure' using errcode = 'P0099';
+  end if;
+  return new;
+end $$;
+create trigger reject_audit before insert on app_control_private.history
+  for each row execute function pg_temp.reject_audit();
+
+-- Check that failure has the expected SQLSTATE, including failures under RLS.
+create function pg_temp.reject(command text, expected text) returns void language plpgsql as $$
+begin
+  begin
+    execute command;
+  exception when others then
+    if sqlstate = expected then return; end if;
+    raise;
+  end;
+  raise exception 'Command unexpectedly succeeded: %', command;
+end $$;
+
+set local role anon;
+do $$
+begin
+  assert not exists (select from public.app_update_policies where app_id = 'com.example.contract');
+  perform pg_temp.reject('select public.app_control_apps()', '42501');
+  perform pg_temp.reject('select public.app_control_read(''com.example.contract'',''ios'',true)', '42501');
+  perform pg_temp.reject('select public.app_control_publish(''com.example.contract'',''ios'',''update'',0,0,null)', '42501');
+  perform pg_temp.reject('delete from public.app_update_policies', '42501');
+  perform pg_temp.reject('select * from app_control_private.history', '42501');
+end $$;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '72000000-0000-4000-8000-000000000002';
+do $$
+begin
+  assert public.app_control_apps() = '{}'::text[];
+  perform pg_temp.reject('select * from app_control_private.admins', '42501');
+  perform pg_temp.reject('insert into app_control_private.admins values (auth.uid(),''x'')', '42501');
+  perform pg_temp.reject('select public.app_control_read(''com.example.contract'',''ios'',true)', '42501');
+  perform pg_temp.reject('select public.app_control_publish(''com.example.contract'',''ios'',''update'',0,0,null,1)', '42501');
+  perform pg_temp.reject('delete from public.app_messages', '42501');
+end $$;
+
+set local request.jwt.claim.sub = '72000000-0000-4000-8000-000000000001';
+do $$
+declare
+  app text := 'com.example.contract';
+  target text := 'android';
+  policy jsonb := '{"latest_version":"1.5","latest_build":150,"min_build":140}';
+  notice jsonb := '{"title":"Notice","body":"First","presentation":"banner"}';
+  v1 bigint; v2 bigint; v3 bigint; v4 bigint; v5 bigint;
+  m1 bigint; m2 bigint; m3 bigint; m4 bigint;
+  n1 bigint; maint bigint; stopped bigint; restored bigint;
+  original uuid;
+  audit jsonb;
+  invalid jsonb;
+begin
+  assert public.app_control_apps() = array[app];
+  assert public.app_control_read(app,target) = '[]'::jsonb;
+  perform pg_temp.reject('select public.app_control_read(''com.example.other'',''ios'')', '42501');
+  perform pg_temp.reject('select public.app_control_publish(''com.example.other'',''ios'',''update'',0,0,null)', '42501');
+  perform pg_temp.reject('select public.app_control_read(''com.example.contract'',''web'')', '22023');
+  perform pg_temp.reject('delete from app_control_private.history', '42501');
+  perform pg_temp.reject('update public.app_update_policies set min_build = null', '42501');
+  foreach invalid in array array['{"latest_build":0,"min_build":null}'::jsonb,
+    '{"min_build":0}'::jsonb, '{"min_build":151}'::jsonb]
+  loop
+    perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''update'',0,0,%L)',
+      app,target,policy||invalid),'23514');
+  end loop;
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''update'',0,0,%L)',
+    app,target,policy||'{"min_build":"140"}'),'22023');
+  v1 := public.app_control_publish(app,target,'update',0,0,policy);
+  v2 := public.app_control_publish(app,target,'update',0,v1,policy||'{"min_build":150}');
+  v3 := public.app_control_publish(app,target,'update',0,v2,
+    '{"latest_version":"1.5.1","latest_build":151,"min_build":150}');
+  assert (select min_build = 150 and latest_build = 151 from public.app_update_policies where app_id = app);
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''update'',0,%s,null,%s)',
+    app,target,v2,v1),'40001');
+  perform pg_temp.reject(format('select public.app_control_publish(%L,''ios'',''update'',0,0,null,%s)',app,v1),'22023');
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''message'',0,0,null,%s)',app,target,v1),'22023');
+  v4 := public.app_control_publish(app,target,'update',0,v3,null,v1);
+  assert (select min_build = 140 from public.app_update_policies where app_id = app);
+  audit := public.app_control_read(app,target,true);
+  assert jsonb_array_length(audit) = 4;
+  assert (audit->0->>'actor')::uuid = auth.uid() and (audit->0->>'changed_at')::timestamptz is not null;
+  assert (audit->0->>'restored_from')::bigint = v1;
+  assert audit->0->'before_value' = audit->1->'after_value';
+  assert audit->0->'after_value' = audit->3->'after_value';
+  assert public.app_control_read(app,target,true,v3)->0->>'revision' = v2::text;
+  perform set_config('test.fail_audit','on',true);
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''update'',0,%s,null)',app,target,v4),'P0099');
+  perform set_config('test.fail_audit','off',true);
+  assert (select min_build = 140 from public.app_update_policies where app_id = app);
+  assert public.app_control_read(app,target,true) = audit;
+  v5 := public.app_control_publish(app,target,'update',0,v4,policy||'{"min_build":null}');
+  assert (select min_build is null from public.app_update_policies where app_id = app);
+
+  m1 := public.app_control_publish(app,target,'message',0,0,notice);
+  select publication_id into original from public.app_messages where app_id = app;
+  assert original is not null;
+  m2 := public.app_control_publish(app,target,'message',0,m1,notice||'{"presentation":"dialog"}');
+  assert (select publication_id <> original from public.app_messages where app_id = app);
+  m3 := public.app_control_publish(app,target,'message',0,m2,null);
+  assert not exists(select from public.app_messages where app_id = app);
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''message'',0,0,%L)',app,target,notice),'40001');
+  m4 := public.app_control_publish(app,target,'message',0,m3,null,m1);
+  assert (select publication_id = original and presentation = 'banner' from public.app_messages where app_id = app);
+  assert (select min_build is null from public.app_update_policies where app_id = app);
+
+  n1 := public.app_control_publish(app,target,'notes',150,0,'{"title":"Build 150","body":"Improvements"}');
+  perform public.app_control_publish(app,target,'notes',151,0,'{"title":"Build 151","body":"More improvements"}');
+  assert (select count(*)=2 from public.app_release_notes where app_id = app);
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''notes'',149,0,null,%s)',app,target,n1),'22023');
+
+  maint := public.app_control_publish(app,target,'maintenance',0,0,
+    jsonb_build_object('message','Short window','ends_at',clock_timestamp()+interval '300 milliseconds'));
+  assert (select count(*)=1 from public.app_maintenance where app_id = app);
+  stopped := public.app_control_publish(app,target,'maintenance',0,maint,null);
+  perform pg_sleep(0.35);
+  perform pg_temp.reject(format('select public.app_control_publish(%L,%L,''maintenance'',0,%s,null,%s)',
+    app,target,stopped,maint),'22023');
+  assert not exists(select from public.app_maintenance where app_id = app);
+  assert public.app_control_read(app,'ios',true) = '[]'::jsonb;
+  assert jsonb_array_length(public.app_control_read(app,target)) = 5;
+  restored := public.app_control_publish(app,target,'update',0,v5,null,v2);
+  assert (select min_build = 150 from public.app_update_policies where app_id = app);
+  assert (select publication_id = original from public.app_messages where app_id = app);
+end $$;
+
+set local request.jwt.claim.sub = '72000000-0000-4000-8000-000000000002';
+do $$
+begin
+  assert (select count(*)=1 from public.app_update_policies where app_id = 'com.example.contract');
+  perform pg_temp.reject('select public.app_control_read(''com.example.contract'',''android'',true)', '42501');
+  perform pg_temp.reject('select public.app_control_publish(''com.example.contract'',''android'',''update'',0,0,null,1)', '42501');
+end $$;
+set local role anon;
+do $$
+begin
+  assert (select count(*)=1 from public.app_update_policies where app_id = 'com.example.contract');
+  assert (select count(*)=1 from public.app_messages where app_id = 'com.example.contract');
+  assert (select count(*)=2 from public.app_release_notes where app_id = 'com.example.contract');
+end $$;
+rollback;
+select 'App Control database checks passed';

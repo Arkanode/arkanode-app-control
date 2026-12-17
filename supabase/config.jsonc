@@ -1,0 +1,27 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "arkanode-app-control",
+  "experimental": { "stack": { "enabled": true } },
+  "api": {
+    "schemas": ["public"],
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "major_version": 17,
+    "migrations": { "enabled": true },
+    "seed": { "enabled": true, "sql_paths": ["./seed.sql"] }
+  },
+  "studio": { "enabled": true },
+  "local_smtp": { "enabled": true },
+  "auth": {
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": [],
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "email": { "enabled": true, "enable_confirmations": true }
+  },
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
