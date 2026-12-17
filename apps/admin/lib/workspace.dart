@@ -225,7 +225,8 @@ class _WorkspaceState extends State<Workspace> {
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, box) {
-          final wide = box.maxWidth >= 940;
+          final wide =
+              box.maxWidth >= 940 && box.maxHeight >= 500 && !context.largeText;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -233,9 +234,15 @@ class _WorkspaceState extends State<Workspace> {
               Expanded(
                 child: Column(
                   children: [
-                    _header(wide),
+                    if (wide) _header(true),
                     if (busy)
-                      const LinearProgressIndicator(minHeight: 2)
+                      LinearProgressIndicator(
+                        minHeight: 2,
+                        semanticsLabel: context.tr(
+                          'Loading app settings',
+                          'Chargement des réglages',
+                        ),
+                      )
                     else
                       const SizedBox(height: 2),
                     Expanded(
@@ -248,15 +255,22 @@ class _WorkspaceState extends State<Workspace> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (!wide) ...[
+                                  _header(false),
+                                  const SizedBox(height: 16),
+                                ],
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        context.section(section),
-                                        style: context.type.headlineMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                                      child: Semantics(
+                                        header: true,
+                                        child: Text(
+                                          context.section(section),
+                                          style: context.type.headlineMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
                                       ),
                                     ),
                                     IconButton(
@@ -437,6 +451,7 @@ class _WorkspaceState extends State<Workspace> {
     child: Padding(
       padding: EdgeInsets.symmetric(horizontal: wide ? 28 : 18, vertical: 14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!wide) ...[
             Row(
@@ -451,49 +466,57 @@ class _WorkspaceState extends State<Workspace> {
             ),
             const SizedBox(height: 8),
           ],
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: target.app,
-                    isExpanded: true,
-                    items: [
-                      for (final app in widget.apps)
-                        DropdownMenuItem(
-                          value: app,
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.apps_rounded,
-                                size: 20,
-                                color: accent,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  app,
-                                  style: context.type.titleMedium,
-                                  overflow: TextOverflow.ellipsis,
+              SizedBox(
+                width: wide ? 380 : 420,
+                child: Semantics(
+                  label: 'Application',
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: target.app,
+                      isExpanded: true,
+                      items: [
+                        for (final app in widget.apps)
+                          DropdownMenuItem(
+                            value: app,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.apps_rounded,
+                                  size: 20,
+                                  color: accent,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    app,
+                                    style: context.type.titleMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: busy
-                        ? null
-                        : (app) => _change((
-                            app: app!,
-                            platform: target.platform,
-                          ), section),
+                      ],
+                      onChanged: busy
+                          ? null
+                          : (app) => _change((
+                              app: app!,
+                              platform: target.platform,
+                            ), section),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
               SegmentedButton<AppPlatform>(
                 showSelectedIcon: false,
                 style: SegmentedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
                   selectedBackgroundColor: ink,
                   selectedForegroundColor: Colors.white,
                 ),
@@ -511,23 +534,21 @@ class _WorkspaceState extends State<Workspace> {
               ),
             ],
           ),
-          if (!wide)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final f in [...ControlFeature.values, null])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(context.section(f)),
-                        selected: f == section,
-                        onSelected: busy ? null : (_) => _change(target, f),
-                      ),
-                    ),
-                ],
-              ),
+          if (!wide) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              runSpacing: 6,
+              spacing: 8,
+              children: [
+                for (final f in [...ControlFeature.values, null])
+                  ChoiceChip(
+                    label: Text(context.section(f)),
+                    selected: f == section,
+                    onSelected: busy ? null : (_) => _change(target, f),
+                  ),
+              ],
             ),
+          ],
         ],
       ),
     ),
@@ -640,7 +661,9 @@ class _WorkspaceState extends State<Workspace> {
 
 bool matchesPublication(Json? proposal, Json? saved) {
   if (proposal == null || saved == null) return proposal == saved;
+  if (!sameTranslations(proposal, saved)) return false;
   for (final entry in proposal.entries) {
+    if (entry.key == 'translations') continue;
     if (entry.key == 'ends_at') {
       if (DateTime.tryParse(entry.value.toString()) !=
           DateTime.tryParse(saved[entry.key].toString())) {

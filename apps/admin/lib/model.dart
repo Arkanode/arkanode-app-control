@@ -1,4 +1,5 @@
 import 'package:arkanode_app_control/control_core.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import 'api.dart';
 
@@ -24,11 +25,34 @@ int? buildNumber(String text) {
 bool requiresLatest(String latest, String minimum) =>
     buildNumber(latest) != null && buildNumber(latest) == buildNumber(minimum);
 
+/// Keep language and field together for both the review diff and readback.
+Map<String, String> translatedFields(Json? value) => {
+  for (final entry in (value?['translations'] as Json? ?? {}).entries)
+    for (final field in (entry.value as Json).entries)
+      '${entry.key}.${field.key}': field.value as String,
+};
+
+bool sameTranslations(Json? left, Json? right) =>
+    mapEquals(translatedFields(left), translatedFields(right));
+
 class Change {
   const Change(this.item, this.value, {this.restore});
   final Item item;
   final Json? value;
   final int? restore;
+
+  bool translationOnly(Json? previous) =>
+      previous != null &&
+      value != null &&
+      restore == null &&
+      item.feature == ControlFeature.message &&
+      [
+        'title',
+        'body',
+        'presentation',
+      ].every((key) => previous[key] == value![key]) &&
+      (previous['default_locale'] != value!['default_locale'] ||
+          !sameTranslations(previous, value));
 
   bool get requiresAvailability =>
       item.feature == ControlFeature.update && value?['min_build'] != null;

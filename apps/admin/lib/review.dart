@@ -1,4 +1,4 @@
-import 'package:arkanode_app_control/control_core.dart';
+import 'package:arkanode_app_control/arkanode_app_control.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -21,7 +21,13 @@ String decisionLabel(BuildContext context, DecisionKind kind) => switch (kind) {
 };
 
 class Preview extends StatefulWidget {
-  const Preview({super.key, required this.change, required this.snapshot});
+  const Preview({
+    super.key,
+    required this.change,
+    required this.snapshot,
+    this.validLanguages = true,
+  });
+  final bool validLanguages;
   final Change change;
   final Snapshot snapshot;
   @override
@@ -33,6 +39,7 @@ class _PreviewState extends State<Preview> {
     text: _defaultBuild().toString(),
   );
   final time = TextEditingController();
+  String language = '';
   bool upgrade = false;
 
   int _defaultBuild() {
@@ -65,11 +72,17 @@ class _PreviewState extends State<Preview> {
 
   @override
   Widget build(BuildContext context) {
+    final requested = language.trim().isEmpty
+        ? Localizations.localeOf(context).toLanguageTag()
+        : canonicalContentLocale(language);
     final number = buildNumber(installedCtl.text);
     final at = time.text.trim().isEmpty ? DateTime.now() : localDate(time.text);
     AppDecision? proposed;
     AppDecision? current;
-    if (number != null && at != null && widget.change.valid(DateTime.now())) {
+    if (widget.validLanguages &&
+        number != null &&
+        at != null &&
+        widget.change.valid(DateTime.now())) {
       try {
         current = widget.change.preview(
           widget.snapshot,
@@ -98,10 +111,13 @@ class _PreviewState extends State<Preview> {
               const Icon(Icons.visibility_outlined, size: 20, color: accent),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  context.tr('User preview', 'Aperçu utilisateur'),
-                  style: context.type.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    context.tr('User preview', 'Aperçu utilisateur'),
+                    style: context.type.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -129,11 +145,31 @@ class _PreviewState extends State<Preview> {
             controller: time,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: context.tr(
-                'Local time · now if empty',
-                'Heure locale · maintenant si vide',
+              labelText: context.tr('Local time', 'Heure locale'),
+              helperText: context.tr(
+                'Leave blank for now.',
+                'Vide pour l’heure actuelle.',
               ),
               hintText: 'YYYY-MM-DD HH:mm',
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            onChanged: (value) => setState(() => language = value),
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: context.tr('Preview language', 'Langue de l’aperçu'),
+              hintText: 'fr-CA',
+              helperText: context.tr(
+                'Defaults to the console language.',
+                'Langue de la console par défaut.',
+              ),
+              errorText: requested == null
+                  ? context.tr(
+                      'Use a code like en, fr-CA or zh-Hant.',
+                      'Utilise un code comme en, fr-CA ou zh-Hant.',
+                    )
+                  : null,
             ),
           ),
           CheckboxListTile(
@@ -152,7 +188,7 @@ class _PreviewState extends State<Preview> {
             ),
           ),
           const SizedBox(height: 8),
-          if (proposed == null || current == null)
+          if (proposed == null || current == null || requested == null)
             StatusLine(
               context.tr(
                 'Complete the fields and check the preview date and build.',
@@ -165,7 +201,7 @@ class _PreviewState extends State<Preview> {
               style: context.type.bodyMedium?.copyWith(color: muted),
             ),
             const SizedBox(height: 10),
-            _Outcome(proposed),
+            _Outcome(proposed, requested),
           ],
         ],
       ),
@@ -174,20 +210,31 @@ class _PreviewState extends State<Preview> {
 }
 
 class _Outcome extends StatelessWidget {
-  const _Outcome(this.decision);
+  const _Outcome(this.decision, this.language);
   final AppDecision decision;
+  final String language;
   @override
   Widget build(BuildContext context) {
-    final detail = switch (decision.content) {
-      null => context.tr('No prompt', 'Aucun écran'),
-      UpdatePolicy p => [
-        '${context.tr('Version', 'Version')} ${p.latestVersion}',
-        ?p.message,
-      ].join('\n'),
-      Maintenance m => '${m.message}\n${stamp(m.endsAt)}',
-      Announcement a => '${a.title} · ${a.style.name}\n${a.body}',
+    final content = decision.contentFor(language);
+    final detail = switch (content) {
+      null => null,
+      UpdatePolicy p => p.message,
+      Maintenance m => m.message,
+      Announcement a => '${a.title}\n${a.body}',
       ReleaseNotes n => '${n.title}\n${n.body}',
     };
+    final metadata = switch (content) {
+      null => context.tr('No prompt', 'Aucun écran'),
+      UpdatePolicy p => 'Version ${p.latestVersion}',
+      Maintenance m => stamp(m.endsAt),
+      Announcement a =>
+        a.style == MessageStyle.banner
+            ? context.tr('Banner', 'Bandeau')
+            : context.tr('Dialog', 'Dialogue'),
+      ReleaseNotes() => null,
+    };
+    final locale = content?.locale;
+    final resolved = locale ?? context.tr('Original', 'Original');
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -222,12 +269,31 @@ class _Outcome extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            detail,
-            style: context.type.bodyMedium?.copyWith(
-              color: const Color(0xffe2efee),
+          if (metadata != null)
+            Text(
+              metadata,
+              style: context.type.bodyMedium?.copyWith(color: Colors.white),
             ),
-          ),
+          if (detail != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              locale == language
+                  ? context.tr('Language · $resolved', 'Langue · $resolved')
+                  : context.tr(
+                      'Fallback for $language · $resolved',
+                      'Repli pour $language · $resolved',
+                    ),
+              style: context.type.labelMedium?.copyWith(color: mint),
+            ),
+            const SizedBox(height: 4),
+            AppControlText(
+              detail,
+              locale: locale,
+              style: context.type.bodyMedium?.copyWith(
+                color: const Color(0xffe2efee),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -245,61 +311,81 @@ class ValueDiff extends StatelessWidget {
   final Json? left, right;
   final String leftLabel, rightLabel;
 
-  String value(Json? data, String key) {
-    final v = data?[key];
-    if (key == 'ends_at' && v is String) return stamp(DateTime.parse(v));
-    return v?.toString() ?? '—';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final keys = <String>{...?left?.keys, ...?right?.keys};
-    Widget pair(
-      String a,
-      String b, {
-      bool header = false,
-      bool changed = false,
-    }) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
-            a,
-            style: header
-                ? context.type.titleSmall
-                : context.type.bodyMedium?.copyWith(color: muted),
+    Json fields(Json? data) =>
+        {...?data, ...translatedFields(data)}..remove('translations');
+    final before = fields(left);
+    final after = fields(right);
+    final compact =
+        MediaQuery.sizeOf(context).width < 620 ||
+        MediaQuery.textScalerOf(context).scale(16) > 22;
+    Widget value(Json data, String key, String side) {
+      final v = data[key];
+      final locale = key.contains('.')
+          ? key.split('.').first
+          : const ['message', 'title', 'body'].contains(key)
+          ? data['default_locale'] as String?
+          : null;
+      final text = switch ((key, v)) {
+        ('ends_at', final String date) => stamp(DateTime.parse(date)),
+        ('presentation', 'banner') => context.tr('Banner', 'Bandeau'),
+        ('presentation', 'dialog') => context.tr('Dialog', 'Dialogue'),
+        _ => v?.toString() ?? '—',
+      };
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (compact)
+            Text(side, style: context.type.labelMedium?.copyWith(color: muted)),
+          Semantics(
+            container: true,
+            label: compact ? null : side,
+            child: AppControlText(
+              text,
+              locale: v == null ? null : locale,
+              style: context.type.bodyMedium,
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            b,
-            style: header
-                ? context.type.titleSmall
-                : context.type.bodyMedium?.copyWith(
-                    color: changed ? accent : ink,
-                    fontWeight: changed ? FontWeight.w700 : FontWeight.w400,
-                  ),
-          ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
+
+    Widget row(Widget a, Widget b) => compact
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [a, const SizedBox(height: 6), b],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 12),
+              Expanded(child: b),
+            ],
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        pair(leftLabel, rightLabel, header: true),
-        for (final key in keys) ...[
+        if (!compact)
+          row(
+            Text(leftLabel, style: context.type.titleSmall),
+            Text(rightLabel, style: context.type.titleSmall),
+          ),
+        for (final key in {...before.keys, ...after.keys}) ...[
           const Divider(height: 18),
           Text(
-            context.field(key),
-            style: context.type.labelSmall?.copyWith(color: muted),
+            [
+              if (key.contains('.')) key.split('.').first,
+              context.field(key.split('.').last),
+              if (before[key] != after[key]) context.tr('Changed', 'Modifié'),
+            ].join(' · '),
+            style: context.type.labelMedium?.copyWith(
+              color: before[key] != after[key] ? accent : muted,
+            ),
           ),
           const SizedBox(height: 4),
-          pair(
-            value(left, key),
-            value(right, key),
-            changed: left?[key] != right?[key],
-          ),
+          row(value(before, key, leftLabel), value(after, key, rightLabel)),
         ],
       ],
     );
@@ -314,6 +400,7 @@ Future<bool> reviewChange(
   Uri origin,
 ) async {
   final old = snapshot[change.item];
+  final translationOnly = change.translationOnly(old?.value);
   bool confirmed = false;
   final restore = change.restore;
   final removing = change.value == null;
@@ -326,85 +413,93 @@ Future<bool> reviewChange(
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, setDialog) => AlertDialog(
+            scrollable: true,
             title: Text(
               context.tr('Review change', 'Vérifier la modification'),
             ),
             content: SizedBox(
               width: 560,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ProjectLabel(origin),
-                    const SizedBox(height: 16),
-                    Text(
-                      '${target.app}  /  ${platformTitle(target.platform)}',
-                      style: context.type.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ProjectLabel(origin),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${target.app}  /  ${platformTitle(target.platform)}',
+                    style: context.type.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${context.section(change.item.feature)}${change.item.build > 0 ? ' · Build ${change.item.build}' : ''}',
+                  ),
+                  const SizedBox(height: 14),
+                  if (restore != null)
+                    StatusLine(
+                      context.tr(
+                        'Apply revision #$restore as a new change. Other items will stay as they are.',
+                        'La révision nº $restore sera appliquée comme une nouvelle modification. Les autres réglages seront conservés.',
                       ),
                     ),
-                    Text(
-                      '${context.section(change.item.feature)}${change.item.build > 0 ? ' · Build ${change.item.build}' : ''}',
+                  if (removing)
+                    StatusLine(
+                      context.tr(
+                        'This removes the published item.',
+                        'Le contenu publié sera retiré.',
+                      ),
+                      warning: true,
                     ),
-                    const SizedBox(height: 14),
-                    if (restore != null)
-                      StatusLine(
-                        context.tr(
-                          'Apply revision #$restore as a new change. Other items will stay as they are.',
-                          'La révision nº $restore sera appliquée comme une nouvelle modification. Les autres réglages seront conservés.',
-                        ),
+                  if (change.interrupts)
+                    StatusLine(
+                      context.tr(
+                        'This change can block access on the selected platform.',
+                        'Cette modification peut bloquer l’accès sur la plateforme choisie.',
                       ),
-                    if (removing)
-                      StatusLine(
-                        context.tr(
-                          'This removes the published item.',
-                          'Le contenu publié sera retiré.',
-                        ),
-                        warning: true,
-                      ),
-                    if (change.interrupts)
-                      StatusLine(
-                        context.tr(
-                          'This change can block access on the selected platform.',
-                          'Cette modification peut bloquer l’accès sur la plateforme choisie.',
-                        ),
-                        warning: true,
-                      ),
-                    if (change.requiresAvailability)
-                      CheckboxListTile(
-                        value: confirmed,
-                        onChanged: (value) =>
-                            setDialog(() => confirmed = value!),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(
-                          context.tr(
-                            'I verified that a supported build is available to every targeted device, including staged rollouts.',
-                            'J’ai vérifié qu’un build compatible est disponible pour chaque appareil ciblé, y compris en déploiement progressif.',
-                          ),
-                        ),
-                      ),
-                    if (change.item.feature == ControlFeature.message &&
-                        !removing &&
-                        restore == null)
-                      StatusLine(
-                        context.tr(
-                          'A new publication ID will make this announcement eligible again.',
-                          'Un nouvel identifiant permettra de réafficher cette annonce.',
-                        ),
-                      ),
-                    const SizedBox(height: 16),
-                    ValueDiff(
-                      left: old?.value,
-                      right: change.value,
-                      leftLabel:
-                          '${context.tr('Current', 'Actuel')} · #${old?.id ?? 0}',
-                      rightLabel: context.tr('Proposed', 'Proposition'),
+                      warning: true,
                     ),
-                    const SizedBox(height: 16),
-                    Preview(change: change, snapshot: snapshot),
-                  ],
-                ),
+                  if (change.requiresAvailability)
+                    CheckboxListTile(
+                      value: confirmed,
+                      onChanged: (value) => setDialog(() => confirmed = value!),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        context.tr(
+                          'I verified that a supported build is available to every targeted device, including staged rollouts.',
+                          'J’ai vérifié qu’un build compatible est disponible pour chaque appareil ciblé, y compris en déploiement progressif.',
+                        ),
+                      ),
+                    ),
+                  if (change.item.feature == ControlFeature.message &&
+                      !removing &&
+                      restore == null)
+                    StatusLine(
+                      translationOnly
+                          ? context.tr(
+                              'Only translations changed. People who dismissed this announcement will not see it again.',
+                              'Seules les traductions changent. Les personnes qui ont fermé cette annonce ne la reverront pas.',
+                            )
+                          : context.tr(
+                              'A new publication ID will make this announcement eligible again.',
+                              'Un nouvel identifiant permettra de réafficher cette annonce.',
+                            ),
+                    ),
+                  const SizedBox(height: 16),
+                  ValueDiff(
+                    left: old?.value,
+                    right: translationOnly
+                        ? {
+                            ...change.value!,
+                            'publication_id': old!.value!['publication_id'],
+                          }
+                        : change.value,
+                    leftLabel:
+                        '${context.tr('Current', 'Actuel')} · #${old?.id ?? 0}',
+                    rightLabel: context.tr('Proposed', 'Proposition'),
+                  ),
+                  const SizedBox(height: 16),
+                  Preview(change: change, snapshot: snapshot),
+                ],
               ),
             ),
             actions: [

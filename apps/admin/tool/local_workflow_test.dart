@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:arkanode_admin/api.dart';
 import 'package:arkanode_admin/model.dart';
+import 'package:arkanode_admin/workspace.dart' show matchesPublication;
 import 'package:arkanode_app_control/arkanode_app_control.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,10 +88,19 @@ void main() {
       var sdk = launch();
       addTearDown(() => sdk.dispose());
 
+      String? textInFrench(AppDecision decision) =>
+          switch (decision.contentFor('fr-CA')) {
+            UpdatePolicy p => p.message,
+            Maintenance m => m.message,
+            ReleaseNotes n => n.body,
+            Announcement a => a.body,
+            null => null,
+          };
       Future<void> check(
         DecisionKind expected, {
         bool upgrade = false,
         bool local = false,
+        String? french,
       }) async {
         await sdk.refresh();
         expect(sdk.unavailableFeatures, isEmpty);
@@ -104,6 +114,12 @@ void main() {
             proposed: false,
           );
           expect(preview.kind, expected);
+          if (french != null) {
+            expect(textInFrench(preview), french);
+            expect(textInFrench(sdk.decision), french);
+            expect(sdk.decision.contentFor('fr-CA')!.locale, 'fr');
+            expect(sdk.decision.contentFor('de')!.locale, 'en');
+          }
         }
       }
 
@@ -117,6 +133,9 @@ void main() {
         );
         final current = {for (final r in await admin.read(target)) r.item: r};
         expect(current[item]?.id, revision);
+        if (restore == null) {
+          expect(matchesPublication(value, current[item]?.value), isTrue);
+        }
         for (final key in state.keys.where((key) => key != item)) {
           expect(current[key]?.id, state[key]!.id);
         }
@@ -130,6 +149,11 @@ void main() {
         'latest_version': '1.5.0',
         'latest_build': latest,
         'min_build': minimum,
+        'message': 'New version',
+        'default_locale': 'en',
+        'translations': {
+          'fr': {'message': 'Nouvelle version'},
+        },
       });
       Future<void> restart() async {
         await sdk.persisted;
@@ -139,10 +163,10 @@ void main() {
 
       await check(DecisionKind.allow);
       final optional = await policy(140);
-      await check(DecisionKind.recommendedUpdate);
+      await check(DecisionKind.recommendedUpdate, french: 'Nouvelle version');
       sdk.dismiss(sdk.decision);
       final required = await policy(150);
-      await check(DecisionKind.requiredUpdate);
+      await check(DecisionKind.requiredUpdate, french: 'Nouvelle version');
       await policy(150, 151);
       build = 149;
       await check(DecisionKind.requiredUpdate);
@@ -155,34 +179,64 @@ void main() {
       await save(notes, {
         'title': 'Release highlights',
         'body': 'A faster journal.',
+        'default_locale': 'en',
+        'translations': {
+          'fr': {'title': 'Nouveautés', 'body': 'Un journal plus rapide.'},
+        },
       });
       await save(maintenance, {
         'message': 'Pause',
+        'default_locale': 'en',
+        'translations': {
+          'fr': {'message': 'Courte pause'},
+        },
         'ends_at': DateTime.now()
             .toUtc()
             .add(const Duration(minutes: 10))
             .toIso8601String(),
       });
       await save(update, null, restore: required);
-      await check(DecisionKind.maintenance);
+      await check(DecisionKind.maintenance, french: 'Courte pause');
       build = 150;
       await check(DecisionKind.maintenance, upgrade: true);
       await save(maintenance, null);
-      await check(DecisionKind.whatsNew, upgrade: true);
+      await check(
+        DecisionKind.whatsNew,
+        upgrade: true,
+        french: 'Un journal plus rapide.',
+      );
       sdk.presented(sdk.decision);
       await restart();
       await check(DecisionKind.allow);
-      final banner = await save(message, {
+      Json announcement(String body) => {
         'title': 'Journal',
         'body': 'Sync restored',
         'presentation': 'banner',
-      });
+        'default_locale': 'en',
+        'translations': {
+          'fr': {'title': 'Journal', 'body': body},
+        },
+      };
+      final banner = await save(
+        message,
+        announcement('Synchronisation rétablie'),
+      );
       final publication = state[message]!.value!['publication_id'];
-      await check(DecisionKind.message);
+      await check(DecisionKind.message, french: 'Synchronisation rétablie');
       sdk.dismiss(sdk.decision);
       await restart();
       await check(DecisionKind.allow, local: true);
+      await save(
+        message,
+        announcement('Synchronisation de nouveau disponible'),
+      );
+      expect(state[message]!.value!['publication_id'], publication);
+      await check(DecisionKind.allow, local: true);
       await save(message, {
+        'default_locale': 'en',
+        'translations': {
+          'fr': {'title': 'Journal', 'body': 'Nouvelle annonce'},
+        },
         'title': 'Journal',
         'body': 'New announcement',
         'presentation': 'dialog',
@@ -196,6 +250,10 @@ void main() {
       final history = await admin.read(target, history: true);
       expect(history.first.id, restored);
       expect(history.first.restoredFrom, banner);
+      expect(
+        history.first.value!['translations'],
+        announcement('Synchronisation rétablie')['translations'],
+      );
       expect(history.first.actor, isNotNull);
       expect(history.first.changed, isNotNull);
       expect(

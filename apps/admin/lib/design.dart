@@ -8,6 +8,7 @@ const accent = Color(0xff00695e);
 const mint = Color(0xff97ead5);
 const muted = Color(0xff516469);
 const border = Color(0xffdce4e5);
+const outline = Color(0xff6e8185);
 const canvas = Color(0xfff4f7f7);
 const danger = Color(0xffac3728);
 
@@ -15,6 +16,7 @@ extension Copy on BuildContext {
   String tr(String english, String french) =>
       Localizations.localeOf(this).languageCode == 'fr' ? french : english;
   TextTheme get type => Theme.of(this).textTheme;
+  bool get largeText => MediaQuery.textScalerOf(this).scale(16) > 20;
   String section(ControlFeature? f) => switch (f) {
     ControlFeature.update => tr('Updates', 'Mises à jour'),
     ControlFeature.maintenance => 'Maintenance',
@@ -48,8 +50,8 @@ extension Copy on BuildContext {
       'Vérifie les valeurs et la date de fin de maintenance.',
     ),
     Problem.unavailable => tr(
-      'Check the project URL, key and V1 migrations.',
-      'Vérifie l’URL, la clé et les migrations V1.',
+      'Check the project URL, key and database migrations.',
+      'Vérifie l’URL, la clé et les migrations de la base.',
     ),
     Problem.readback => tr(
       'Saved, but the latest version could not be verified. Reload before trying again.',
@@ -66,6 +68,7 @@ extension Copy on BuildContext {
     'body' => tr('Content', 'Contenu'),
     'presentation' => tr('Presentation', 'Présentation'),
     'publication_id' => tr('Publication ID', 'ID de publication'),
+    'default_locale' => tr('Original language', 'Langue d’origine'),
     _ => key,
   };
 }
@@ -89,18 +92,24 @@ ThemeData consoleTheme() {
     onSurface: ink,
     onSurfaceVariant: muted,
     error: danger,
+    outline: outline,
     outlineVariant: border,
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
   final input = OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),
-    borderSide: const BorderSide(color: Color(0xffbbcacc)),
+    borderSide: const BorderSide(color: outline),
   );
   return ThemeData(
     colorScheme: colors,
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     scaffoldBackgroundColor: canvas,
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
+      helperMaxLines: 5,
+      errorMaxLines: 5,
+      hintStyle: const TextStyle(color: muted),
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -122,11 +131,35 @@ ThemeData consoleTheme() {
       style: OutlinedButton.styleFrom(
         shape: shape,
         minimumSize: const Size(0, 44),
-        side: const BorderSide(color: border),
+        side: const BorderSide(color: outline),
       ),
     ),
     dividerColor: border,
   );
+}
+
+class FormInput extends TextEditingController {
+  FormInput({super.text});
+  final focus = FocusNode();
+
+  @override
+  void dispose() {
+    focus.dispose();
+    super.dispose();
+  }
+}
+
+bool validateAndFocus(GlobalKey<FormState> form) {
+  final first = form.currentState!.validateGranularly().firstOrNull;
+  if (first == null) return true;
+  final field = first.widget;
+  if (field case TextFormField(controller: final FormInput input)) {
+    input.focus.requestFocus();
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (first.mounted) Scrollable.ensureVisible(first.context, alignment: .35);
+  });
+  return false;
 }
 
 class Mark extends StatelessWidget {
