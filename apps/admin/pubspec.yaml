@@ -1,7 +1,7 @@
 name: arkanode_admin
 description: Arkanode App Control console for macOS.
 publish_to: none
-version: 1.0.0+1
+version: 1.0.1+2
 environment:
   sdk: ^3.14.2
   flutter: ">=3.50.2"

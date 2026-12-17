@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the Android wrapper
+        working-directory: packages/arkanode_app_control/example/android
+        run: |
+          echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+          grep -Ex 'distributionSha256Sum=[a-f0-9]{64}' gradle/wrapper/gradle-wrapper.properties
+          test -x gradlew
+      - name: Install Flutter 3.50.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.2-stable.tar.xz -o flutter.tar.xz
+          echo '7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462  flutter.tar.xz' | sha256sum -c -
+          tar -xf flutter.tar.xz
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve packages and enforce application locks
+        run: |
+          (cd packages/arkanode_app_control && flutter pub get --no-example)
+          (cd packages/arkanode_app_control/example && flutter pub get --enforce-lockfile)
+          (cd apps/admin && flutter pub get --enforce-lockfile)
+      - name: Check formatting, analyze and test
+        run: |
+          dart format --output=none --set-exit-if-changed apps/admin/tool
+          for module in packages/arkanode_app_control packages/arkanode_app_control/example apps/admin; do
+            (
+              cd "$module"
+              dart format --output=none --set-exit-if-changed lib test
+              flutter analyze --no-pub
+              flutter test --no-pub
+            )
+          done
+
+  sql:
+    name: Supabase SQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SUPABASE_LOCAL_LISTEN_ADDRESS: 127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Supabase CLI 3.6.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v3.6.0/supabase_linux_amd64.tar.gz -o cli.tar.gz
+          echo 'cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  cli.tar.gz' | sha256sum -c -
+          tar -xzf cli.tar.gz supabase
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Apply migrations to a fresh local stack
+        run: |
+          supabase config validate
+          supabase start --runtime native --eager --frozen --output-format json > /dev/null
+          ./supabase/local-env.sh dev > /dev/null
+      - name: Test grants, RLS, history and rollback
+        shell: python
+        run: |
+          import json, os, subprocess
+          from urllib.parse import unquote, urlsplit
+
+          status = json.loads(subprocess.check_output(["supabase", "status", "--output-format", "json"]))
+          db = urlsplit(status["env"]["DB_URL"])
+          if db.hostname != "127.0.0.1" or not db.port or status.get("linked_project"):
+              raise SystemExit("Expected an isolated local database")
+          os.environ.update(PGHOST=db.hostname, PGPORT=str(db.port), PGUSER=unquote(db.username),
+                            PGPASSWORD=unquote(db.password), PGDATABASE=db.path[1:])
+          os.execlp("psql", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "supabase/tests/contract.sql")

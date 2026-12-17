@@ -11,9 +11,9 @@ esac
 
 status=$(supabase status --output-format json "$@")
 url=$(printf '%s' "$status" | jq -er '
-  select(.lifecycle == "running" and .config_drift.status == "unchanged")
+  select(.lifecycle == "running" and .config_drift.status == "unchanged" and .env.MAILPIT_URL == null)
   | .env.API_URL | select(test("^http://127[.]0[.]0[.]1:[0-9]+$"))') ||
-  { echo "Start the requested stack on loopback with the current configuration." >&2; exit 1; }
+  { echo "Start the requested stack on loopback with the current configuration and bundled mail capture off." >&2; exit 1; }
 key=$(printf '%s' "$status" | jq -er '.env.PUBLISHABLE_KEY | select(test("^sb_publishable_[A-Za-z0-9_-]+$"))') ||
   { echo "Expected a local publishable key." >&2; exit 1; }
 unset status

@@ -12,7 +12,7 @@
     "seed": { "enabled": true, "sql_paths": ["./seed.sql"] }
   },
   "studio": { "enabled": true },
-  "local_smtp": { "enabled": true },
+  "local_smtp": { "enabled": false },
   "auth": {
     "site_url": "http://127.0.0.1:3000",
     "additional_redirect_urls": [],

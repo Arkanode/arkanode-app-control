@@ -1,13 +1,17 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 /// Connection settings safe to distribute to an untrusted client.
 final class AppControlEndpoint {
   AppControlEndpoint(String url, String key)
     : base = Uri.parse(url.trim()),
       publishableKey = key.trim() {
-    final local = const {
+    final local = {
       '127.0.0.1',
       'localhost',
       '::1',
-      '10.0.2.2',
+      if (kDebugMode && Platform.isAndroid) '10.0.2.2',
     }.contains(base.host);
     if (base.host.isEmpty ||
         base.userInfo.isNotEmpty ||

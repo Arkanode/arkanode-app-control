@@ -31,11 +31,11 @@ umask 077
 ./supabase/local-env.sh device > .env.device.local
 ```
 
-Use the **device** file for mobile tests. The CLI allocates ports locally. Recheck the values after recreating a project, moving the checkout, or changing branches. Two local projects may use the same test key. Always select the matching URL. To open local Studio or Mailpit, print only their URLs.
+Use the **device** file for mobile tests. The CLI allocates ports locally. Recheck the values after recreating a project, moving the checkout, or changing branches. Two local projects may use the same test key. Always select the matching URL. To open local Studio, print only its URL.
 
 ```sh
-supabase status --output-format json | jq -r '.env | .STUDIO_URL, .MAILPIT_URL'
-supabase status --stack arkanode-app-control-device --output-format json | jq -r '.env | .STUDIO_URL, .MAILPIT_URL'
+supabase status --output-format json | jq -r '.env.STUDIO_URL'
+supabase status --stack arkanode-app-control-device --output-format json | jq -r '.env.STUDIO_URL'
 ```
 
 ## Settings and access
@@ -46,9 +46,37 @@ supabase status --stack arkanode-app-control-device --output-format json | jq -r
 | `SUPABASE_PUBLISHABLE_KEY` | CLI `PUBLISHABLE_KEY` for the same project. Send it as the client API key. | Public. It grants no administrator identity. |
 | Database credentials, JWT signing material, secret and `service_role` keys | Managed by the local runtime. No client needs them. | Secret. Keep them out of source control, mobile builds, console settings, logs, graphs, and chat. |
 
-The [project configuration](config.jsonc) exposes only the `public` API schema and disables automatic grants for new tables. The V1 migration installs SQL grants and RLS for published content. Realtime, Storage, Edge Functions, and Analytics are off. Studio and local mail capture are on.
+The [project configuration](config.jsonc) exposes only the `public` API schema and disables automatic grants for new tables. The V1 migration installs SQL grants and RLS for published content. Realtime, Storage, Edge Functions, Analytics and bundled mail capture are off. Studio is on.
 
-**Auth setup.** Email authentication is enabled. Email confirmations are required. Self-registration and anonymous Auth accounts are disabled. The SDK reads public content with a publishable key before sign-in. Local Mailpit captures test mail. The site URL `http://127.0.0.1:3000` is a development placeholder. The console uses email and password. No redirect, external provider or hosted SMTP setting is needed.
+**Auth setup.** Email authentication is enabled. Email confirmations are required. Self-registration and anonymous Auth accounts are disabled. The SDK reads public content with a publishable key before sign-in. The site URL `http://127.0.0.1:3000` is a development placeholder. For local sign-in, [create a confirmed test user](../docs/supabase-setup.md#3-create-the-first-operator) in Studio. No email delivery is needed.
+
+### Optional test mail
+
+The CLI lock still lists Mailpit 1.31.3, affected by resource exhaustion in [image previews](https://github.com/axllent/mailpit/security/advisories/GHSA-379p-g4f4-hq5h) and [the content proxy](https://github.com/axllent/mailpit/security/advisories/GHSA-9m8h-fcwh-x67p). Keep `local_smtp.enabled` false. When upgrading an existing stack, stop that stack with `supabase stop --stack STACK_ID` and restart it from the updated configuration. The client configuration check rejects a stack advertising a bundled Mailpit URL.
+
+For recovery emails on a single-user test Mac, use a disposable project copy and fictional accounts. Start [Mailpit 1.35.1](https://github.com/axllent/mailpit/releases/tag/v1.35.1) separately in a new temporary directory. These commands verify the Apple silicon archive and bind both interfaces to loopback.
+
+```sh
+curl -fL -o mailpit.tar.gz https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-darwin-arm64.tar.gz &&
+echo 'b4a10f859ceaef30f19aa320571a4ea0c885d127e67dcede2bb4da66dd15443a  mailpit.tar.gz' | shasum -a 256 -c - &&
+tar -xzf mailpit.tar.gz mailpit &&
+./mailpit --listen 127.0.0.1:18025 --smtp 127.0.0.1:11025 --smtp-auth-accept-any --smtp-auth-allow-insecure
+```
+
+In the disposable copy only, replace the value of `auth.email` in `supabase/config.jsonc` with the following object. The local listener accepts any credentials. Use only these dummy values.
+
+```json
+{
+  "enabled": true,
+  "enable_confirmations": true,
+  "smtp": {
+    "enabled": true, "host": "127.0.0.1", "port": 11025,
+    "user": "test", "pass": "test", "admin_email": "noreply@example.invalid"
+  }
+}
+```
+
+Start that copy with the native command above. Send a password recovery email to a confirmed test user from Studio and check the recipient at `http://127.0.0.1:18025`. Stop the test stack and press Ctrl+C in the Mailpit terminal. Remove the disposable SMTP settings before restarting without capture. Never commit the override or use real addresses.
 
 ## Verify the database
 

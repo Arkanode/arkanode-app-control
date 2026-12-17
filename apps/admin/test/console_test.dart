@@ -1,4 +1,5 @@
 import 'package:arkanode_admin/api.dart';
+import 'package:arkanode_admin/design.dart' show ProjectLabel;
 import 'package:arkanode_admin/main.dart';
 import 'package:arkanode_app_control/control_core.dart';
 import 'package:arkanode_app_control/endpoint.dart';
@@ -144,6 +145,38 @@ Future<void> close(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('only loopback projects are labeled local on macOS', (
+    tester,
+  ) async {
+    for (final (url, label) in [
+      ('https://10.0.2.2', 'Hosted project'),
+      ('http://127.0.0.1:25001', 'Local project'),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: ProjectLabel(Uri.parse(url)))),
+      );
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('rejects emulator HTTP before creating the sign-in client', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      AdminApp(
+        makeApi: (_) => fail('The console must reject the URL before sign-in'),
+        locale: const Locale('en'),
+      ),
+    );
+    await enter(tester, 'Project URL', 'http://10.0.2.2:25001');
+    await enter(tester, 'Publishable key', 'sb_publishable_sample');
+    await enter(tester, 'Email address', 'user@example.com');
+    await enter(tester, 'Password', 'sample');
+    await tap(tester, find.text('Sign in'));
+    expect(find.textContaining('Check the project URL'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('a first publication, optional next release and scoped restore', (
     tester,
   ) async {

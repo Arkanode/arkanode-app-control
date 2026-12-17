@@ -45,7 +45,7 @@ The SDK works before login and leaves the host’s Auth session alone. It uses i
 
 ## Development
 
-The [1.0.0 release notes](docs/release-1.0.0.md) cover compatibility, how to build and verify the three archives, and the checks still needed before public distribution.
+See the [1.0.1 security update](docs/release-1.0.1.md) for upgrade instructions. Report security issues through the [private reporting process](SECURITY.md).
 
 See the [vision](vision.md), [roadmap and later ideas](roadmap.md), [development guidelines](agents.md), [local Supabase commands](supabase/README.md) and [verification record](docs/verification.md). The console and example support English and French. The SDK can use host-supplied translations.
 

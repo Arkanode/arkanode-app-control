@@ -174,6 +174,12 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 
 **Verification** — The [1.0.0 release notes](docs/release-1.0.0.md) identify all three archives and their build procedure. The [archive checks](docs/verification.md) passed for the SDK in a new iOS and Android host and for the console in an isolated installation directory on Apple silicon. The SDK remains unpublished. The console is available locally with an ad hoc signature.
 
+## 1.0.1 security update
+
+- [x] Backport the macOS sign-in guard and cover URL rejection, loopback and project labels.
+- [x] Verify the Android wrapper and Gradle distribution, and keep vulnerable bundled mail capture disabled. Test optional Mailpit 1.35.1 on loopback.
+- [x] Add [Flutter and database checks](.github/workflows/ci.yml), [dependency monitoring](.github/dependabot.yml) and [private reporting instructions](SECURITY.md). See the [release checks](docs/release-1.0.1.md) for the scope of local testing.
+
 ## 💡 Ideas beyond V1
 
 These are candidates for discussion. Version labels indicate a possible sequence, with no release commitment.
