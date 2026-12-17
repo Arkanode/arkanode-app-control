@@ -15,6 +15,23 @@ void main() {
   late Fixture f;
   setUp(() => f = Fixture());
 
+  test('desktop HTTP is limited to loopback even for an Android target', () {
+    for (final host in ['localhost', '127.0.0.1', '[::1]']) {
+      final url = 'http://$host:25001';
+      expect(f.config(url: url).endpoint.base, Uri.parse(url));
+    }
+    for (final url in [
+      'http://10.0.2.2',
+      'http://10.0.2.2:25001/',
+      'http://[::ffff:10.0.2.2]',
+      'http://localhost@10.0.2.2',
+    ]) {
+      expect(() => f.config(url: url), throwsFormatException, reason: url);
+    }
+    const secure = 'https://10.0.2.2:25001';
+    expect(f.config(url: secure).endpoint.base, Uri.parse(secure));
+  });
+
   test('only public credentials and host-selected HTTPS stores', () {
     for (final url in [
       'http://example.org',

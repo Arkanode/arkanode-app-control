@@ -105,6 +105,7 @@ Steps 4 and 6 can proceed in parallel once step 3 is complete. Check off each ta
 
 - [x] Initialize `apps/admin/`, connect it to the team’s Supabase project, and clearly identify the active environment.
 - [x] Handle sign-in, sign-out, session expiration, and access denial. Distinguish an empty list from a network error or insufficient permissions.
+- [x] Reject non-loopback HTTP before macOS sign-in. Verify the [console and SDK regressions](docs/verification.md#project-url-checks) and retain Android debug access to the emulator host.
 - [x] List the apps the administrator can manage and show iOS and Android settings separately. Allow a first publication on an authorized target with no existing data. Keep the selected app and platform visible across all five sections.
 - [x] Verify keyboard navigation, readability, and layout as the window resizes.
 

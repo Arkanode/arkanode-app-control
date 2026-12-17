@@ -11,7 +11,9 @@ flutter pub get
 flutter run -d macos --dart-define-from-file=../../.env.dev.local
 ```
 
-You can omit the last argument and enter the project URL and publishable key at sign-in. Only these two public values belong in a build. Enter your email address and password in the app. A successful session lives in memory until you sign out, quit or the access token expires. Save work before that time. A signed-in account also needs a grant for at least one app.
+You can omit the last argument and enter the project URL and publishable key at sign-in. Only these two public values belong in a build. Use HTTPS unless you are testing on the Mac itself. The console accepts HTTP only for `localhost`, `127.0.0.1` and `[::1]`. Keep the Android Emulator alias `10.0.2.2` in the mobile debug configuration only.
+
+Enter your email address and password in the app. A successful session lives in memory until you sign out, quit or the access token expires. Save work before that time. A signed-in account also needs a grant for at least one app.
 
 ## Publish and recover
 

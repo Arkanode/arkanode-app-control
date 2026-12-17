@@ -239,12 +239,7 @@ class ProjectLabel extends StatelessWidget {
   final bool dark;
   @override
   Widget build(BuildContext context) {
-    final local = const {
-      'localhost',
-      '127.0.0.1',
-      '::1',
-      '10.0.2.2',
-    }.contains(uri.host);
+    final local = const {'localhost', '127.0.0.1', '::1'}.contains(uri.host);
     return Row(
       children: [
         Icon(
