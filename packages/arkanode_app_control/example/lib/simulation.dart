@@ -24,13 +24,17 @@ class ControlSimulation implements AppControlStorage {
     int build,
   ) async => _items.remove(feature);
 
-  void stage(DecisionKind kind) {
+  void stage(DecisionKind kind, {required bool french}) {
+    String tr(String en, String fr) => french ? fr : en;
     _serial++;
     _items.clear();
     switch (kind) {
       case DecisionKind.maintenance:
         _items[ControlFeature.maintenance] = {
-          'message': 'We’re improving sync. Your entries are safe. Check again to end this simulation.',
+          'message': tr(
+            'We’re improving sync. Your entries are safe. Check again to end this simulation.',
+            'Nous améliorons la synchronisation. Vos notes sont conservées. Vérifiez à nouveau pour terminer la simulation.',
+          ),
           'ends_at': DateTime.now()
               .toUtc()
               .add(const Duration(minutes: 15))
@@ -45,22 +49,37 @@ class ControlSimulation implements AppControlStorage {
           'latest_build': latest,
           'min_build': required ? latest : null,
           'message': required
-              ? 'This build fixes a sync issue. Check again to end this simulation.'
-              : 'Find your saved entries faster with the new search filters.',
+              ? tr(
+                  'This build fixes a sync issue. Check again to end this simulation.',
+                  'Cette version corrige la synchronisation. Vérifiez à nouveau pour terminer la simulation.',
+                )
+              : tr(
+                  'Find your saved entries faster with the new search filters.',
+                  'Retrouvez vos notes plus vite avec les nouveaux filtres.',
+                ),
         };
       case DecisionKind.message:
         _items[ControlFeature.message] = {
           'publication_id': 'demo-$_serial',
           'presentation': 'banner',
-          'title': 'Sync is back',
-          'body': 'Your latest entries are available on every device.',
+          'title': tr('Sync is back', 'Synchronisation rétablie'),
+          'body': tr(
+            'Your latest entries are available on every device.',
+            'Vos dernières notes sont disponibles sur tous vos appareils.',
+          ),
         };
       case DecisionKind.whatsNew:
         build++;
         _items[ControlFeature.notes] = {
           'build': build,
-          'title': 'Meet your new journal',
-          'body': 'Pin your favorite entries, filter by date and keep writing offline.',
+          'title': tr(
+            'Meet your new journal',
+            'Découvrez votre nouveau journal',
+          ),
+          'body': tr(
+            'Pin your favorite entries, filter by date and keep writing offline.',
+            'Épinglez vos notes, filtrez-les par date et continuez à écrire hors ligne.',
+          ),
         };
       case DecisionKind.allow:
         break;

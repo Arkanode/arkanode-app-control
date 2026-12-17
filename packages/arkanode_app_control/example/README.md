@@ -2,6 +2,8 @@
 
 Run `flutter pub get` and `flutter run` from this directory on an iPhone or Android target. With no connection settings, the app uses an in-memory simulation. Try **Default**, **Custom**, and **Dart API**. Each simulation lasts one check. Select **Check again** to clear a simulated block. Store launches deliberately fail in the simulation.
 
+The example follows the device language in English and French. The SDK supplies labels for all three modes. In a connected project the body of each message is the text entered in the console.
+
 ## Use a test project
 
 Install the V1 migrations. Choose a fictional target such as `com.example.almanac`. From this example directory run the following command using a public settings file accessible to your shell.

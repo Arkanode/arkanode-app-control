@@ -148,39 +148,56 @@ void main() {
     }
   }
 
-  testWidgets('standalone simulation switches integration and recovers', (
-    tester,
-  ) async {
-    final demo = ControlSimulation();
-    final config = AppControlConfig(
-      appId: 'test',
-      platform: AppPlatform.android,
-      endpoint: AppControlEndpoint(
-        'https://demo.invalid',
-        'sb_publishable_sample',
-      ),
-      androidPackage: 'com.example.app',
-      enabled: ControlFeature.values.toSet(),
+  for (final french in [false, true]) {
+    testWidgets(
+      'standalone simulation switches integration and recovers (fr=$french)',
+      (tester) async {
+        tester.platformDispatcher.localesTestValue = [
+          Locale(french ? 'fr' : 'en'),
+        ];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        final demo = ControlSimulation();
+        final config = AppControlConfig(
+          appId: 'test',
+          platform: AppPlatform.android,
+          endpoint: AppControlEndpoint(
+            'https://demo.invalid',
+            'sb_publishable_sample',
+          ),
+          androidPackage: 'com.example.app',
+          enabled: ControlFeature.values.toSet(),
+        );
+        final c = AppControlController(
+          config,
+          read: demo.fetch,
+          buildNumber: () async => demo.build,
+          storage: demo,
+        );
+        await tester.pumpWidget(ExampleApp(controller: c, simulation: demo));
+        await tester.pumpAndSettle();
+        for (final mode
+            in french
+                ? ['Personnalisé', 'API Dart', 'Par défaut']
+                : ['Custom', 'Dart API', 'Default']) {
+          await tester.ensureVisible(find.text(mode));
+          await tester.tap(find.text(mode));
+          await tester.pumpAndSettle();
+          final start = find.text(
+            french ? 'Exiger une mise à jour' : 'Require an update',
+          );
+          await tester.scrollUntilVisible(start, 140);
+          await tester.pumpAndSettle();
+          await tester.tap(start);
+          await tester.pumpAndSettle();
+          expect(c.decision.kind, DecisionKind.requiredUpdate);
+          await tester.tap(
+            find.text(french ? 'Vérifier à nouveau' : 'Check again'),
+          );
+          await tester.pumpAndSettle();
+          expect(c.decision.kind, DecisionKind.allow);
+        }
+        await tester.pumpWidget(const SizedBox());
+      },
     );
-    final c = AppControlController(
-      config,
-      read: demo.fetch,
-      buildNumber: () async => demo.build,
-      storage: demo,
-    );
-    await tester.pumpWidget(ExampleApp(controller: c, simulation: demo));
-    await tester.pumpAndSettle();
-    for (final mode in ['Custom', 'Dart API', 'Default']) {
-      await tester.tap(find.text(mode));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Require an update'));
-      await tester.tap(find.text('Require an update'));
-      await tester.pumpAndSettle();
-      expect(c.decision.kind, DecisionKind.requiredUpdate);
-      await tester.tap(find.text('Check again'));
-      await tester.pumpAndSettle();
-      expect(c.decision.kind, DecisionKind.allow);
-    }
-    await tester.pumpWidget(const SizedBox());
-  });
+  }
 }

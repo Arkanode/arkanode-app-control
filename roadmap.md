@@ -38,7 +38,7 @@ Steps 4 and 6 can proceed in parallel once step 3 is complete. Check off each ta
 
 **Acceptance check** — A clean local installation starts with the project configuration. The public settings connect to the test project. No development operation targets production.
 
-**Verified on 2026-12-17** — The [local setup](supabase/README.md) started from a clean checkout with separate development and device databases. The migration worked with and without demo data. Neither client role could access the private schema. iOS Simulator and Android Emulator reached Auth and the Data API with the publishable key. No hosted project or physical device was used. Flutter integration and production deployment remain untested.
+**Verified on 2026-12-17** — The [local setup](supabase/README.md) started from a clean checkout with separate development and device databases. The migration worked with and without demo data. Neither client role could access the private schema. iOS Simulator and Android Emulator reached Auth and the Data API with the publishable key. See step 8 for Flutter verification and external testing limits.
 
 ## 2. Define public content, administrator access, and private history
 
@@ -141,13 +141,15 @@ Use two fictional apps, A and B. Start with no published content for either app.
 | Start maintenance, require build 151 while maintenance is active, then end maintenance | Maintenance appears first. Once it ends, the user on build 150 must upgrade to 151. |
 | Restore the previous update policy from history | The app regains access on refresh. The administrator sees a new history entry and earlier revisions remain available. |
 
-- [ ] Repeat the scenario with platforms reversed and with each integration mode. Verify at every step that the other platform and app B remain unaffected.
-- [ ] Test a fresh installation, skipped releases, downgrade, release notes waiting behind maintenance, and an announcement withdrawn before display. Check that offline maintenance expires at its deadline.
-- [ ] Attempt unauthorized history reads and restores, a stale restore, and a publication with a failed history write. Verify that none changes live settings.
-- [ ] Also test with the console closed, the network disconnected, a policy removed, concurrent responses, large text, and a screen reader.
-- [ ] Run formatting, analysis, and tests for each Flutter module. Record separate results for automated tests, simulators, physical devices, and flows verified through the actual stores.
+- [x] Repeat the scenario with platforms reversed and with each integration mode. Verify at every step that the other platform and app B remain unaffected.
+- [x] Test a fresh installation, skipped releases, downgrade, release notes waiting behind maintenance, and an announcement withdrawn before display. Check that offline maintenance expires at its deadline.
+- [x] Attempt unauthorized history reads and restores, a stale restore, and a publication with a failed history write. Verify that none changes live settings.
+- [x] Also test with the console closed, the network disconnected, a policy removed, concurrent responses, large text, and a screen reader.
+- [x] Run formatting, analysis, and tests for each Flutter module. Record separate results for automated tests, simulators, physical devices, and flows verified through the actual stores.
 
 **Acceptance check** — The console and SDK agree at every step. Before preparing the release, record successful checks, defects, and any tests that could not be completed.
+
+**Verification** — The [verification record](docs/verification.md) separates 50 automated Flutter tests, the live Supabase suite, native console and simulator checks, TalkBack and offline recovery. All six native mode and platform paths passed. Actual store installations, physical devices, VoiceOver and hosted deployment are unverified.
 
 ## 9. Document manual and AI-assisted setup
 

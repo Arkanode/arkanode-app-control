@@ -45,6 +45,11 @@ void main() {
   }
   test('absence is valid but a malformed response never means withdrawal', () {
     expect(decide(1).blocksAccess, isFalse);
+    final padded = ControlContent.parse(update, {
+      ...policy(150),
+      'latest_version': '1.5'.padRight(81),
+    }) as UpdatePolicy;
+    expect(padded.latestVersion, '1.5');
     for (final value in [
       policy(151),
       policy(0),
@@ -80,6 +85,31 @@ void main() {
       throwsFormatException,
     );
     expect(() => decide(0), throwsFormatException);
+    expect(
+      () => ControlContent.parse(notes, {
+        'build': 145.0,
+        'title': 'T',
+        'body': 'B',
+      }, build: 145),
+      throwsFormatException,
+    );
+  });
+  test('invalid calendar dates and offsets cannot extend maintenance', () {
+    for (final deadline in [
+      '2027-02-29T10:00:00Z',
+      '2026-03-01T25:00:00Z',
+      '2026-03-01T18:64:00Z',
+      '2026-03-01T18:00:00+35:00',
+    ]) {
+      expect(
+        () => ControlContent.parse(maintenance, {
+          'message': 'Pause',
+          'ends_at': deadline,
+        }),
+        throwsFormatException,
+        reason: deadline,
+      );
+    }
   });
   test('deadlines, blockers, pending notes, deferrals and dismissal', () {
     final state = const DisplayState().observe(100).observe(145);

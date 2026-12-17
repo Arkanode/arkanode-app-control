@@ -27,7 +27,7 @@ Use a distinct stable `appId` for each product. The device chooses `AppPlatform.
 
 | Enabled feature | Published data | Display state |
 | --- | --- | --- |
-| `ControlFeature.update` | Latest label and build, optional minimum, optional message | **Later** applies to the latest build for this controller session. A mandatory minimum always wins. |
+| `ControlFeature.update` | Latest label and build, optional minimum, optional message | **Later** remembers each deferred build for this controller session, even after a rollback. A mandatory minimum always wins. |
 | `ControlFeature.maintenance` | Explanation and absolute deadline | Only active before the deadline. Early withdrawal takes effect on a successful check. |
 | `ControlFeature.message` | Banner or dialog, title, body, publication ID | Dismissed IDs are remembered on the device, including after a restore. |
 | `ControlFeature.notes` | Title and body for the installed build | First observation establishes a baseline. Only the newest upgrade can be pending. |
@@ -82,6 +82,6 @@ The [direct example](example/lib/presentation.dart) keeps the host navigator mou
 
 The controller checks at launch, every five minutes and on resume when due, after errors or after a store visit. The default **five-second timeout** applies per operation. The default **six-hour cache lifetime** applies per feature. Configure `timeout`, `refreshInterval` and `cacheLifetime` with positive durations. A valid empty response clears only that item. An error retains the last valid item until expiry. An expired maintenance deadline always takes precedence over a longer cache lifetime. Late responses are ignored. Without a valid blocker the app can be used offline. Enforce sensitive restrictions again on your backend.
 
-Cache and local display state are separated by project origin, app ID and platform. Cached content is also separated by feature. Skipping releases shows only the installed build’s notes. A downgrade, edit or restore never replays seen notes. A failed lookup stays pending. A successful empty lookup resolves it. Clearing app data resets the device’s history. Do not use this state as a durable identity or entitlement.
+Cache and local display state are separated by project origin, app ID, platform and feature. Dismissed announcement IDs and release-note progress use separate records. Skipping releases shows only the installed build’s notes. A downgrade, edit or restore never replays seen notes. A failed lookup stays pending. A successful empty lookup resolves it. Clearing app data resets the device’s history. Do not use this state as a durable identity or entitlement.
 
 If a release cannot be installed, an authorized administrator should lower or remove the minimum on the affected platform, or restore a known-good revision. End maintenance early if needed. Refresh on that device and verify the installed build and resulting decision. A device without a connection may retain the prior requirement until the cache expires. The SDK cannot force an installation, reach apps without the integration, or verify store rollout eligibility.

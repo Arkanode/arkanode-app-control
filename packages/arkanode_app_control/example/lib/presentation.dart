@@ -2,46 +2,51 @@ import 'package:arkanode_app_control/arkanode_app_control.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// These host-owned widgets can be mixed independently with the SDK views.
-Widget customGate(AppControlController controller, Widget child) =>
-    AppControlGate.controlled(
-      controller: controller,
-      updateBuilder: (_, data) => HostNotice(
-        blocking: data.isRequired,
-        title: 'Version ${data.latestVersion}',
-        body: data.message ?? 'An update is available.',
-        primary: 'Update',
-        onPrimary: data.openStore,
-        secondary: data.isRequired ? 'Check again' : 'Later',
-        onSecondary: data.defer ?? data.retry,
-        error: data.storeFailed
-            ? 'The store is unavailable.'
-            : data.unavailable
-            ? 'Unable to refresh.'
-            : null,
-      ),
-      maintenanceBuilder: (_, data) => HostNotice(
-        blocking: true,
-        title: 'Back soon',
-        body: '${data.message}\n\nReturn · ${localTime(data.endsAt)}',
-        primary: 'Check again',
-        onPrimary: data.retry,
-        error: data.unavailable ? 'Unable to refresh.' : null,
-      ),
-      messageBuilder: (_, data) => HostNotice(
-        title: data.message.title,
-        body: data.message.body,
-        primary: 'Dismiss',
-        onPrimary: data.dismiss,
-        banner: data.message.style == MessageStyle.banner,
-      ),
-      whatsNewBuilder: (_, data) => HostNotice(
-        title: data.notes.title,
-        body: data.notes.body,
-        primary: 'Continue',
-        onPrimary: data.dismiss,
-      ),
-      child: child,
-    );
+Widget customGate(
+  AppControlController controller,
+  Widget child,
+  AppControlStrings labels,
+) => AppControlGate.controlled(
+  controller: controller,
+  updateBuilder: (_, data) => HostNotice(
+    blocking: data.isRequired,
+    title: '${labels.version} ${data.latestVersion}',
+    body:
+        data.message ??
+        (data.isRequired ? labels.requiredTitle : labels.optionalTitle),
+    primary: labels.update,
+    onPrimary: data.openStore,
+    secondary: data.isRequired ? labels.retry : labels.later,
+    onSecondary: data.defer ?? data.retry,
+    error: data.storeFailed
+        ? labels.storeError
+        : data.unavailable
+        ? labels.offline
+        : null,
+  ),
+  maintenanceBuilder: (_, data) => HostNotice(
+    blocking: true,
+    title: labels.maintenance,
+    body: '${data.message}\n\n${labels.returnTime} · ${localTime(data.endsAt)}',
+    primary: labels.retry,
+    onPrimary: data.retry,
+    error: data.unavailable ? labels.offline : null,
+  ),
+  messageBuilder: (_, data) => HostNotice(
+    title: data.message.title,
+    body: data.message.body,
+    primary: labels.dismiss,
+    onPrimary: data.dismiss,
+    banner: data.message.style == MessageStyle.banner,
+  ),
+  whatsNewBuilder: (_, data) => HostNotice(
+    title: data.notes.title,
+    body: data.notes.body,
+    primary: labels.continueLabel,
+    onPrimary: data.dismiss,
+  ),
+  child: child,
+);
 
 String localTime(DateTime time) => time.toLocal().toString().split('.').first;
 
@@ -56,6 +61,7 @@ class DirectGate extends StatelessWidget {
     listenable: controller,
     child: child,
     builder: (context, navigator) {
+      final labels = AppControlStrings.of(context);
       final decision = controller.decision;
       final data = decision.content;
       final block = !controller.ready || decision.blocksAccess;
@@ -92,9 +98,11 @@ class DirectGate extends StatelessWidget {
             ),
           ),
           if (!controller.ready)
-            const Material(
+            Material(
               child: Center(
-                child: CircularProgressIndicator(semanticsLabel: 'Checking…'),
+                child: CircularProgressIndicator(
+                  semanticsLabel: labels.checking,
+                ),
               ),
             )
           else if (data != null) ...[
@@ -103,34 +111,48 @@ class DirectGate extends StatelessWidget {
             switch (data) {
               UpdatePolicy() => HostNotice(
                 blocking: block,
-                title: 'Version ${data.latestVersion}',
-                body: data.message ?? 'An update is available.',
-                primary: 'Update',
+                title: '${labels.version} ${data.latestVersion}',
+                body:
+                    data.message ??
+                    (block ? labels.requiredTitle : labels.optionalTitle),
+                primary: labels.update,
                 onPrimary: controller.openStore,
-                secondary: block ? 'Check again' : 'Later',
+                secondary: block ? labels.retry : labels.later,
                 onSecondary: block ? controller.refresh : close,
                 error: controller.storeFailed
-                    ? 'The store is unavailable.'
+                    ? labels.storeError
+                    : controller.buildUnavailable ||
+                          controller.unavailableFeatures.contains(
+                            ControlFeature.update,
+                          )
+                    ? labels.offline
                     : null,
               ),
               Maintenance() => HostNotice(
                 blocking: true,
-                title: 'Back soon',
-                body: '${data.message}\n\nReturn · ${localTime(data.endsAt)}',
-                primary: 'Check again',
+                title: labels.maintenance,
+                body:
+                    '${data.message}\n\n${labels.returnTime} · ${localTime(data.endsAt)}',
+                primary: labels.retry,
                 onPrimary: controller.refresh,
+                error:
+                    controller.unavailableFeatures.contains(
+                      ControlFeature.maintenance,
+                    )
+                    ? labels.offline
+                    : null,
               ),
               Announcement() => HostNotice(
                 title: data.title,
                 body: data.body,
                 banner: banner,
-                primary: 'Dismiss',
+                primary: labels.dismiss,
                 onPrimary: close,
               ),
               ReleaseNotes() => HostNotice(
                 title: data.title,
                 body: data.body,
-                primary: 'Continue',
+                primary: labels.continueLabel,
                 onPrimary: close,
               ),
             },

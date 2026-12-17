@@ -35,7 +35,8 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
 
   final _entries = <ControlFeature, _Entry>{};
   DisplayState _display = const DisplayState();
-  int? _build, _deferred;
+  int? _build;
+  final _deferred = <int>{};
   ReleaseNotes? _onScreen;
   int _request = 0;
   bool _ready = false,
@@ -66,7 +67,8 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
   String get _prefix =>
       'arkanode.v1.${config.endpoint.base.origin}/${config.appId}/${config.platform.name}';
   String _cacheKey(ControlFeature feature) => '$_prefix/cache/${feature.name}';
-  String get _displayKey => '$_prefix/display';
+  String _displayKey(ControlFeature feature) =>
+      '$_prefix/display/${feature.name}';
 
   Future<void> start() async {
     if (_started || _closed) return;
@@ -98,12 +100,20 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _record(DisplayState state) {
     if (identical(_display, state)) return;
+    final old = _display;
     _display = state;
-    _save(_displayKey, {
-      'highest': state.highestBuild,
-      'pending': state.pendingBuild,
-      'dismissed': state.dismissed.toList(),
-    });
+    if (state.highestBuild != old.highestBuild ||
+        state.pendingBuild != old.pendingBuild) {
+      _save(_displayKey(ControlFeature.notes), {
+        'highest': state.highestBuild,
+        'pending': state.pendingBuild,
+      });
+    }
+    if (!identical(state.dismissed, old.dismissed)) {
+      _save(_displayKey(ControlFeature.message), {
+        'dismissed': state.dismissed.toList(),
+      });
+    }
   }
 
   Future<void> _hydrate() async {
@@ -116,20 +126,31 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _loadDisplay() async {
-    final data = await _stored(_displayKey);
-    if (data == null) return;
+    Future<Map<String, dynamic>?> load(ControlFeature feature) async =>
+        config.enabled.contains(feature) ? _stored(_displayKey(feature)) : null;
+    final [notes, messages] = await Future.wait([
+      load(ControlFeature.notes),
+      load(ControlFeature.message),
+    ]);
+    int? highest;
+    Set<String> dismissed = const {};
     try {
-      final max = data['highest'] == null
-          ? null
-          : checkedBuild(data['highest']);
-      _display = DisplayState(
-        highestBuild: max,
-        pendingBuild: data['pending'] == max ? max : null,
-        dismissed: Set<String>.from(data['dismissed'] as List),
-      );
+      if (notes != null) highest = checkedBuild(notes['highest']);
     } catch (_) {
       _storageFailed = true;
     }
+    try {
+      if (messages != null) {
+        dismissed = Set<String>.from(messages['dismissed'] as List);
+      }
+    } catch (_) {
+      _storageFailed = true;
+    }
+    _display = DisplayState(
+      highestBuild: highest,
+      pendingBuild: notes?['pending'] == highest ? highest : null,
+      dismissed: dismissed,
+    );
   }
 
   Future<void> _loadEntry(ControlFeature feature) async {
@@ -259,6 +280,7 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
     final shown = _onScreen;
     if (shown != null) items[ControlFeature.notes] = shown;
     final previous = _decision;
+    final latest = (items[ControlFeature.update] as UpdatePolicy?)?.latestBuild;
     _decision = evaluateAppControl(
       installedBuild: _build ?? 1,
       now: now,
@@ -269,7 +291,7 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
               pendingBuild: shown.build,
               dismissed: _display.dismissed,
             ),
-      deferredBuild: _deferred,
+      deferredBuild: _deferred.contains(latest) ? latest : null,
       enabled: config.enabled,
     );
     if (_decision.blocksAccess) {
@@ -308,7 +330,7 @@ class AppControlController extends ChangeNotifier with WidgetsBindingObserver {
     if (_closed || !identical(shown, _decision) || shown.blocksAccess) return;
     switch (shown.content) {
       case UpdatePolicy policy:
-        _deferred = policy.latestBuild;
+        _deferred.add(policy.latestBuild);
       case Announcement message:
         _record(_display.dismiss(message.publicationId));
       case ReleaseNotes _:

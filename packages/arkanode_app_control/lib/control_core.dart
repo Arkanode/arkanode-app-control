@@ -27,10 +27,11 @@ int checkedBuild(Object? value) {
 
 String _text(Map<String, dynamic> value, String field, int limit) {
   final raw = value[field];
-  if (raw is! String || raw.trim().isEmpty || raw.runes.length > limit) {
+  final text = raw is String ? raw.trim() : '';
+  if (text.isEmpty || text.runes.length > limit) {
     throw FormatException('Invalid $field.');
   }
-  return raw.trim();
+  return text;
 }
 
 /// One published item. An empty successful lookup is represented by null.
@@ -67,10 +68,16 @@ sealed class ControlContent {
       case ControlFeature.maintenance:
         final raw = _text(value, 'ends_at', 40);
         final end = DateTime.tryParse(raw);
+        // DateTime.parse normalizes impossible dates. Check the wall time
+        // before applying the offset, which may change the calendar day.
+        final wall = raw.length < 19 ? '' : raw.substring(0, 19);
         if (end == null ||
             !end.isUtc ||
-            !RegExp(r'T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$')
-                .hasMatch(raw)) {
+            !RegExp(
+              r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-](0\d|1[0-5]):[0-5]\d)$',
+            ).hasMatch(raw) ||
+            DateTime.tryParse('${wall}Z')?.toIso8601String().substring(0, 19) !=
+                wall) {
           throw const FormatException(
             'Expected an absolute maintenance deadline.',
           );
@@ -92,7 +99,8 @@ sealed class ControlContent {
         );
       case ControlFeature.notes:
         final target = checkedBuild(build ?? value['build']);
-        if (value.containsKey('build') && value['build'] != target) {
+        if (value.containsKey('build') &&
+            checkedBuild(value['build']) != target) {
           throw const FormatException('Unexpected release build.');
         }
         return ReleaseNotes._(

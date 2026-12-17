@@ -55,14 +55,20 @@ void main() {
     );
   } catch (_) {
     runApp(
-      const MaterialApp(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('en'), Locale('fr')],
         home: Scaffold(
           body: SafeArea(
             child: Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Check the project URL, publishable key, store IDs and example mode.',
+                padding: const EdgeInsets.all(24),
+                child: Builder(
+                  builder: (context) => Text(
+                    Localizations.localeOf(context).languageCode == 'fr'
+                        ? 'Vérifiez l’URL, la clé publiable, les identifiants des boutiques et le mode de l’exemple.'
+                        : 'Check the project URL, publishable key, store IDs and example mode.',
+                  ),
                 ),
               ),
             ),
@@ -107,6 +113,8 @@ class _ExampleAppState extends State<ExampleApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'App Control',
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('en'), Locale('fr')],
     debugShowCheckedModeBanner: false,
     navigatorKey: navigator,
     restorationScopeId: 'example',
@@ -119,7 +127,11 @@ class _ExampleAppState extends State<ExampleApp> {
         controller: controller,
         child: child!,
       ),
-      Mode.custom => customGate(controller, child!),
+      Mode.custom => customGate(
+        controller,
+        child!,
+        AppControlStrings.of(context),
+      ),
       Mode.direct => DirectGate(controller: controller, child: child!),
     },
     home: Scaffold(
@@ -136,6 +148,9 @@ class _ExampleAppState extends State<ExampleApp> {
 
   Widget _home(BuildContext context, Widget? child) {
     final demo = widget.simulation;
+    final fr = Localizations.localeOf(context).languageCode == 'fr';
+    final labels = AppControlStrings.of(context);
+    String tr(String en, String french) => fr ? french : en;
     final theme = Theme.of(context);
     final config = controller.config;
     final live = demo == null;
@@ -192,8 +207,13 @@ class _ExampleAppState extends State<ExampleApp> {
                     Expanded(
                       child: Text(
                         live
-                            ? (problem ? 'Refresh failed' : 'Live project')
-                            : 'Local simulation',
+                            ? (problem
+                                  ? tr(
+                                      'Refresh failed',
+                                      'Échec de l’actualisation',
+                                    )
+                                  : tr('Live project', 'Projet connecté'))
+                            : tr('Local simulation', 'Simulation locale'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: const Color(0xff91ead6),
                           fontWeight: FontWeight.w700,
@@ -227,7 +247,7 @@ class _ExampleAppState extends State<ExampleApp> {
         ),
         const SizedBox(height: 24),
         Text(
-          'Integration',
+          tr('Integration', 'Intégration'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -238,9 +258,9 @@ class _ExampleAppState extends State<ExampleApp> {
           runSpacing: 4,
           children: [
             for (final (choice, label) in [
-              (Mode.standard, 'Default'),
-              (Mode.custom, 'Custom'),
-              (Mode.direct, 'Dart API'),
+              (Mode.standard, tr('Default', 'Par défaut')),
+              (Mode.custom, tr('Custom', 'Personnalisé')),
+              (Mode.direct, tr('Dart API', 'API Dart')),
             ])
               ChoiceChip(
                 label: Text(label),
@@ -252,35 +272,46 @@ class _ExampleAppState extends State<ExampleApp> {
         const SizedBox(height: 20),
         if (demo != null) ...[
           Text(
-            'Try a scenario',
+            tr('Try a scenario', 'Tester un scénario'),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'No network or real store. Check again clears a simulated block.',
+          Text(
+            tr(
+              'No network or real store. Check again clears a simulated block.',
+              'Simulation hors ligne. « Vérifier à nouveau » lève le blocage sans ouvrir la boutique.',
+            ),
           ),
           const SizedBox(height: 12),
           for (final (kind, label, icon) in [
             (
               DecisionKind.recommendedUpdate,
-              'Recommend an update',
+              tr('Recommend an update', 'Conseiller une mise à jour'),
               Icons.system_update_rounded,
             ),
             (
               DecisionKind.requiredUpdate,
-              'Require an update',
+              tr('Require an update', 'Exiger une mise à jour'),
               Icons.lock_outline,
             ),
             if (config.enabled.contains(ControlFeature.maintenance))
-              (DecisionKind.maintenance, 'Start maintenance', Icons.schedule),
+              (
+                DecisionKind.maintenance,
+                tr('Start maintenance', 'Démarrer la maintenance'),
+                Icons.schedule,
+              ),
             if (config.enabled.contains(ControlFeature.message))
-              (DecisionKind.message, 'Show a banner', Icons.campaign_outlined),
+              (
+                DecisionKind.message,
+                tr('Show a banner', 'Afficher un bandeau'),
+                Icons.campaign_outlined,
+              ),
             if (config.enabled.contains(ControlFeature.notes))
               (
                 DecisionKind.whatsNew,
-                'Simulate an upgrade',
+                tr('Simulate an upgrade', 'Simuler une mise à jour'),
                 Icons.auto_awesome_outlined,
               ),
           ])
@@ -297,7 +328,7 @@ class _ExampleAppState extends State<ExampleApp> {
                   onTap: controller.checking
                       ? null
                       : () {
-                          demo.stage(kind);
+                          demo.stage(kind, french: fr);
                           unawaited(controller.refresh());
                         },
                 ),
@@ -306,21 +337,24 @@ class _ExampleAppState extends State<ExampleApp> {
         ] else ...[
           Text(
             config.enabled.length == 1
-                ? 'Updates only'
-                : 'All four features enabled',
+                ? tr('Updates only', 'Mises à jour seules')
+                : tr(
+                    'All four features enabled',
+                    'Les quatre fonctionnalités sont activées',
+                  ),
           ),
           const SizedBox(height: 16),
-          const TextField(
+          TextField(
             restorationId: 'draft',
             decoration: InputDecoration(
-              labelText: 'Draft to preserve during checks',
+              labelText: tr('Test draft', 'Brouillon de test'),
             ),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: controller.checking ? null : controller.refresh,
             icon: const Icon(Icons.refresh),
-            label: Text(controller.checking ? 'Checking…' : 'Check again'),
+            label: Text(controller.checking ? labels.checking : labels.retry),
           ),
         ],
       ],

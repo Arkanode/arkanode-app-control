@@ -243,6 +243,50 @@ void main() {
     },
   );
 
+  test(
+    'simultaneous notes and message integrations preserve each other’s records',
+    () async {
+      f.data[message] = notice();
+      final messages = f.controller(setup: f.config(enabled: {message}));
+      final releases = f.controller(setup: f.config(enabled: {notes}));
+      await messages.start();
+      await releases.start();
+      messages.dismiss(messages.decision);
+      await messages.persisted;
+      f.build = 150;
+      f.data[notes] = release(150);
+      await releases.refresh();
+      releases.presented(releases.decision);
+      await releases.persisted;
+      messages.dispose();
+      releases.dispose();
+      final combined = f.controller();
+      addTearDown(combined.dispose);
+      await combined.start();
+      expect(combined.decision.kind, DecisionKind.allow);
+    },
+  );
+
+  test(
+    'optional releases stay deferred after a rollback within a session',
+    () async {
+      final c = f.controller();
+      addTearDown(c.dispose);
+      for (final latest in [150, 151]) {
+        f.data[update] = policy(null, latest);
+        await c.refresh();
+        expect(c.decision.kind, DecisionKind.recommendedUpdate);
+        c.dismiss(c.decision);
+      }
+      f.data[update] = policy();
+      await c.refresh();
+      expect(c.decision.kind, DecisionKind.allow);
+      f.data[update] = policy(150);
+      await c.refresh();
+      expect(c.decision.kind, DecisionKind.requiredUpdate);
+    },
+  );
+
   test('latest check wins including on disk when responses arrive in reverse order', () async {
     final slow = Completer<Map<String, dynamic>?>();
     final sent = Completer<void>();
