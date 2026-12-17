@@ -190,6 +190,14 @@ void main() {
           await tester.tap(start);
           await tester.pumpAndSettle();
           expect(c.decision.kind, DecisionKind.requiredUpdate);
+          expect(
+            find.textContaining(
+              french
+                  ? 'Cette version corrige la synchronisation.'
+                  : 'This build fixes a sync issue.',
+            ),
+            findsOneWidget,
+          );
           await tester.tap(
             find.text(french ? 'Vérifier à nouveau' : 'Check again'),
           );

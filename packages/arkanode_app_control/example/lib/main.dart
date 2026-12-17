@@ -328,7 +328,7 @@ class _ExampleAppState extends State<ExampleApp> {
                   onTap: controller.checking
                       ? null
                       : () {
-                          demo.stage(kind, french: fr);
+                          demo.stage(kind);
                           unawaited(controller.refresh());
                         },
                 ),
