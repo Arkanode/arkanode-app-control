@@ -4,6 +4,10 @@ The SDK and example use Flutter project templates. Their license is included bel
 
 The [SDK](pubspec.yaml) and [example](example/pubspec.yaml) declare their dependencies. Package managers retrieve those dependencies when building. Consult their respective licenses and the Flutter-generated license notices in the resulting app when redistributing a binary. The macOS distribution also includes the extracted notices next to the executable.
 
+## Gradle Wrapper
+
+The Android example includes the [Gradle Wrapper](https://docs.gradle.org/current/userguide/gradle_wrapper.html) from Gradle 9.9.4 under the [Apache License 2.0](LICENSE). The launcher scripts retain their copyright notices and the wrapper JAR includes its license. The Gradle distribution is downloaded separately.
+
 ## Flutter templates
 
 ```text

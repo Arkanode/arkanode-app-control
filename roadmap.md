@@ -175,7 +175,13 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 
 **Verification** — The [1.0.0 release notes](docs/release-1.0.0.md) identify all three archives and their build procedure. The [archive checks](docs/verification.md) passed for the SDK in a new iOS and Android host and for the console in an isolated installation directory on Apple silicon. The SDK remains unpublished. The console is available locally with an ad hoc signature.
 
-## After 1.0.0 — Translated publications and accessibility
+## 1.0.1 security update
+
+- [x] Backport the macOS sign-in guard and cover URL rejection, loopback and project labels.
+- [x] Verify the Android wrapper and Gradle distribution, and keep vulnerable bundled mail capture disabled. Test optional Mailpit 1.35.1 on loopback.
+- [x] Add [Flutter and database checks](.github/workflows/ci.yml), [dependency monitoring](.github/dependabot.yml) and [private reporting instructions](SECURITY.md). See the [release checks](docs/release-1.0.1.md) for the scope of local testing.
+
+## Unreleased — Translated publications and accessibility
 
 - [x] Apply an [additive migration](supabase/migrations/20261217213411_localized_content.sql) to store public text by language. Preserve untagged items, publication identity, private history and restores.
 - [x] Use the same locale fallback in the SDK gate, custom builders, direct API, offline cache and console preview. Keep eligibility independent of language.
@@ -183,7 +189,7 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 - [x] Audit the SDK and macOS console. Add regression tests for keyboard focus, named controls, zoom, contrast, language, reading direction and iOS scrolling.
 - [ ] Complete physical-device and spoken screen-reader checks with VoiceOver and TalkBack before making broader accessibility claims.
 
-The [verification record](docs/verification.md) separates these results from the 1.0.0 archives. See the [audit](docs/accessibility.md) for reproduction steps and limits.
+The [verification record](docs/verification.md) separates these results from the 1.0.1 patch. See the [audit](docs/accessibility.md) for reproduction steps and limits.
 
 ## 💡 Ideas beyond V1
 

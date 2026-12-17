@@ -47,11 +47,11 @@ The SDK works before login and leaves the host’s Auth session alone. It uses i
 
 Write the original once and add translations in the [console](apps/admin/README.md#publish-translations). Preview a specific language before publishing. A reader using `fr-CA` sees the Canadian French translation when available, then French, then the original. The SDK keeps language changes independent of access decisions and prior dismissals. No translation service is required.
 
-The current source requires [three migrations](docs/supabase-setup.md#2-install-the-schema-once) for the updated console. The [accessibility report](docs/accessibility.md) records automated and native checks, fixes and remaining device work. These changes are newer than the 1.0.0 archives.
+The current source requires [three migrations](docs/supabase-setup.md#2-install-the-schema-once) for the updated console. The [accessibility report](docs/accessibility.md) records automated and native checks, fixes and remaining device work. The 1.0.1 security release uses the two original migrations. Translated publications are available on `develop`.
 
 ## Development
 
-The [1.0.0 release notes](docs/release-1.0.0.md) cover compatibility, how to build and verify the three archives, and the checks still needed before public distribution.
+See the [1.0.1 security update](docs/release-1.0.1.md) for upgrade instructions. Report security issues through the [private reporting process](SECURITY.md).
 
 See the [vision](vision.md), [roadmap and later ideas](roadmap.md), [development guidelines](agents.md), [local Supabase commands](supabase/README.md) and [verification record](docs/verification.md). The console and example support English and French. The SDK can use host-supplied translations.
 
