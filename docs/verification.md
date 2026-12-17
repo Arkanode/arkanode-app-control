@@ -46,6 +46,14 @@ During development, tests revealed a system-back routing issue, a console layout
 - **Offline behavior** — Removed the example’s local API port mapping on Android. A cold start retained valid maintenance. Its actual deadline elapsed, revealing a cached required update. The requirement remained through a failed retry and cleared after the connection returned and the withdrawn policy could be read.
 - **Accessibility** — Verified TalkBack focus on the version label, update and deferral buttons with text scaled to 180% on the Android emulator. Keyboard activation of **Later** worked. Raising the minimum suppressed that action, and system back kept the blocker visible. Automated checks also cover French controls and large text. The focus check did not assess the quality of synthesized speech.
 
+## Archive checks
+
+The [1.0.0 packaging script](../tool/package.sh) built the console from an extraction of the committed source. Each source and SDK file matched the checkout, including executable permissions. SHA-256 checks passed for all three archives. All copies of the Apache license matched. The SDK included the example and the Flutter template license. The console ZIP included dependency notices. Scans found no developer checkout paths, test credentials, private signing keys, team identifiers or project keys in the extracted files.
+
+The three modules passed analysis and all 50 Flutter tests from the extracted archives. The SDK passed `dart pub publish --dry-run` with zero warnings. A new Flutter app resolved its only App Control dependency from `vendor/arkanode_app_control` inside the host, using the extracted SDK. The app used the quick start with only updates enabled. On both virtual devices, build 145 showed the required screen, offered **Later** after the minimum dropped to 140, then showed the host content after withdrawal. The test restarted the host between changes.
+
+The macOS executable and embedded frameworks contained both arm64 and x86_64 code. A separate copy installed from the ZIP passed strict code signature verification with sandbox and outbound client entitlements. It opened a window from a fresh Applications directory with no Flutter environment after the build directory had been removed. This test used the same Apple silicon Mac, without a second OS installation.
+
 ## Limits before public distribution
 
 No physical phones, live App Store or Google Play installation, phased rollout, hosted Supabase deployment, VoiceOver session or Intel Mac runtime were verified. A simulated store return cannot establish real listing availability. The local macOS app has an ad hoc signature. Developer ID signing, notarization, publication to pub.dev and external hosting remain separate release operations.

@@ -166,11 +166,13 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 
 ## 10. Prepare the first open source release
 
-- [ ] Assign SDK and console versions. Document compatibility with database migrations and the Flutter versions actually tested. Write release notes and identify known limitations.
-- [ ] Prepare the macOS distribution and plugin archive. Check their contents, licenses, attribution notices, and example app. Verify that they contain no secrets and do not depend on private Arkanode accounts.
-- [ ] Install the console in a clean environment and integrate the SDK from its archive into an independent test app. Verify that neither depends on local paths from the developer’s machine.
+- [x] Assign SDK and console versions. Document compatibility with database migrations and the Flutter versions actually tested. Write release notes and identify known limitations.
+- [x] Prepare the macOS distribution and plugin archive. Check their contents, licenses, attribution notices, and example app. Verify that they contain no secrets and do not depend on private Arkanode accounts.
+- [x] Install the console in a clean environment and integrate the SDK from its archive into an independent test app. Verify that neither depends on local paths from the developer’s machine.
 
 **Acceptance check** — The tested artifacts are identified and ready for distribution. Track publication of the SDK and availability of the console separately.
+
+**Verification** — The [1.0.0 release notes](docs/release-1.0.0.md) identify all three archives and their build procedure. The [archive checks](docs/verification.md) passed for the SDK in a new iOS and Android host and for the console in an isolated installation directory on Apple silicon. The SDK remains unpublished. The console is available locally with an ad hoc signature.
 
 ## 💡 Ideas beyond V1
 
