@@ -12,7 +12,7 @@ Record the project name, local stack name or hosted reference, URL, intended env
 
 - **Local development** — Start the two projects in [the local guide](../supabase/README.md). Use the default project for development. For end-to-end testing select `arkanode-app-control-device` and use its URL in **both** clients. With Git, run the commands on the branch that owns the stacks. A first start applies the migrations and a local-only fixture.
 - **Hosted test** — Choose a dedicated Supabase project on PostgreSQL 17 with the Data API enabled. Open **Connect** and confirm the project reference, API URL and publishable key. Use **Project Settings → API Keys** to find the publishable key if needed. Review the [key types](https://supabase.com/docs/guides/getting-started/api-keys). The repository’s local service settings are not automatically applied to hosted projects.
-- **Existing installation** — Check the migration list and object ownership first. Reuse an existing installation when both versions match. If an unrelated object already uses one of the names below, or the database history disagrees with the checkout, pause and reconcile the histories. Take a backup before altering an existing database. Keep existing application migrations and policies intact.
+- **Existing installation** — Check the migration list and object ownership first. Reuse an existing installation when all three versions match. If an unrelated object already uses one of the names below, or the database history disagrees with the checkout, pause and reconcile the histories. Take a backup before altering an existing database. Keep existing application migrations and policies intact.
 
 ## 2. Install the schema once
 
@@ -22,6 +22,9 @@ Apply only missing migrations, in this order.
 | --- | --- |
 | [20261217190452](../supabase/migrations/20261217190452_create_app_control_private_schema.sql) | Creates `app_control_private` and revokes client schema access. |
 | [20261217193700](../supabase/migrations/20261217193700_app_control_v1.sql) | Adds the four published tables, grants and RLS, scoped admins, private history and authenticated functions. |
+| [20261217213411](../supabase/migrations/20261217213411_localized_content.sql) | Adds the original language and validated translations to each feature, including publication and restore. |
+
+If the first two versions are installed, review and apply only the third. It keeps existing text untagged and adds an empty translation map. No data backfill, additional credential or change to the exposed schemas is required. Upgrade the database before the console. Older SDKs continue to use the original. Use the updated console to change multilingual publications. An older client cannot overwrite them by accident with a payload missing `translations`.
 
 For a local **device** project, run the following. Omit `--stack arkanode-app-control-device` for the default project.
 
@@ -161,11 +164,43 @@ xcrun simctl install SIMULATOR_UDID build/ios/iphonesimulator/Runner.app
 
 Reopen the example and check the reported build. Use **Custom** or **Dart API** while the app is accessible to compare integrations. Repeat with iOS as the target. For automation, see [the verification record](verification.md).
 
+### Check published languages
+
+On the isolated app, with no active blocker, open **In-app messages**. Enter the original title `Library` and content `Open today`, set **Original language** to `en`, then **Add translation**. Enter `fr`, `Bibliothèque` and `Ouverte aujourd’hui`. In **User preview**, compare `fr-CA` (French), `en` (original) and `es` (original). Add `fr-CA` and confirm it now takes priority over `fr`. The [SDK guide](../packages/arkanode_app_control/INTEGRATION.md#published-languages) covers script and region matching.
+
+Review and publish. Test English and French in the example, then dismiss the announcement. Edit only the translated text and confirm the same device does not show it again. In **Change history** check the languages and restore the earlier revision. Withdraw this test item when done. Do not clear existing app data to repeat a dismissal test.
+
+The console writes public content through the existing authenticated publish function. It uses these fields inside `p_value`.
+
+| Field | Source and destination | Requirements |
+| --- | --- | --- |
+| `default_locale` | Operator's original language, stored on the public item | Required when any translation is present. Older items may have no tag. |
+| `translations` | Operator's translated copy, stored as one JSON object on the item | Use complete, unique language entries. An empty object removes all translations. |
+| `message` | Original update or maintenance text and each language entry | Up to 4,000 characters. For a translated update the original is required. |
+| `title` and `body` | Original announcement or notes and each language entry | Title up to 160 characters. Body up to 4,000 for announcements or 12,000 for notes. |
+
+A translated message payload for an announcement looks like this.
+
+```json
+{
+  "title": "Library",
+  "body": "Open today",
+  "presentation": "banner",
+  "default_locale": "en",
+  "translations": {
+    "fr": { "title": "Bibliothèque", "body": "Ouverte aujourd’hui" }
+  }
+}
+```
+
+Updates and maintenance use `{"fr":{"message":"Courte pause"}}` as the translation map. Build numbers, deadlines, presentation and identifiers stay outside translations. Every language is readable by anonymous clients. Never include private data. Restoring an older revision restores its original copy and languages, including the empty set on historical single-language items.
+
 ## 6. Diagnose, recover and resume
 
 | Symptom | Check or action |
 | --- | --- |
-| The app reports an unavailable project | Compare the project origin and key, confirm both migrations, check the exposed schema and public Data API. Regenerate local public files after switching stacks. |
+| The app reports an unavailable project | Compare the project origin and key, confirm all three migrations, check the exposed schema and public Data API. Regenerate local public files after switching stacks. |
+| A translation does not appear | Check the selected target, preview language, resolved host locale, title and body, migration `20261217213411`, and SDK version. Reconnect and refresh. A dismissed publication remains dismissed. |
 | Login fails or no app is accessible | Check the selected project, confirmed account and matching grant. A session expiry requires a new sign-in. Never put a privileged key in the form. |
 | A publication failed or another operator saved first | Keep the draft, reload the current revision and compare it with history. If the intended value is already there, avoid publishing it again. |
 | A build blocks users who cannot update | Immediately lower the minimum to a known available build, withdraw it, or restore a known-good revision. Verify the same app and platform, then check from an affected build. Check maintenance independently. |

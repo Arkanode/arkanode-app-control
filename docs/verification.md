@@ -1,8 +1,23 @@
-# V1 verification record
+# Verification record
 
 Local checks on 17 December 2026 used fictional data, local Supabase CLI 3.6.0 with PostgreSQL 17, Flutter 3.50.2, Dart 3.14.2, macOS 27.3 on Apple silicon and Xcode 27.3. No customer project, private signing identity or live policy was involved.
 
-## Automated checks
+## Current source after 1.0.0
+
+The [accessibility audit](accessibility.md) records the findings, fixes, native checks and remaining manual work. The Flutter and database versions above also apply to this pass.
+
+| Area | Verified on the current source |
+| --- | --- |
+| [SDK](../packages/arkanode_app_control/test/) | 47 tests, including language fallback, malformed data, offline selection, keyboard focus, semantics, light and dark themes, large text and right-to-left copy. |
+| [Example](../packages/arkanode_app_control/example/test/workflow_test.dart) | 8 tests, including translated content in default, custom and direct modes. |
+| [Console](../apps/admin/test/) | 19 tests, including keyboard order, invalid fields, enlarged text, preview, comparison by language, recovery after a failed save and restore. |
+| [Database](../supabase/tests/contract.sql) | The three migrations and SQL contract passed on a new local database and a database upgraded from the first two migrations. Existing text, IDs and history survived. A pre-translation revision could be restored. |
+| [Live workflow](../apps/admin/tool/local_workflow_test.dart) | Four tests passed across the two projects and both platform targets. The console preview and SDK selected the same French text for `fr-CA`. A translation-only edit kept the announcement ID and dismissal. A restore brought back the earlier language map. |
+| Native builds | Compiled the Android debug APK, iOS Simulator example and macOS release console. The macOS application passed local signature verification. |
+
+The archive checks and versioned release record below describe the **1.0.0 baseline**. Those archives predate the language migration and subsequent accessibility fixes.
+
+## Automated checks for 1.0.0
 
 | Area | Result |
 | --- | --- |

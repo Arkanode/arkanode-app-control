@@ -43,7 +43,8 @@ Apps must be able to use the SDK without installing the console or importing its
 4. Keep access decisions in the gate for both built-in and custom widgets. For required updates, `defer` is `null`. Back navigation, deep links, restored routes, store visits, and widget rebuilds must respect both blocking states.
 5. Also expose decisions and actions through Dart without rendering UI. Document that the host then enforces access and reports presentation and dismissal. Use the same evaluation and local state in each integration mode.
 6. Preserve navigation and form input during refresh. Show at most one view at a time. Use the order **active maintenance → required update → What’s New → recommended update → in-app message**. A blocker preempts an optional view. A pending item is neither seen nor dismissed.
-7. Keep Supabase types and credentials out of the public decision model. Document public API changes, update the example, and flag breaking changes.
+7. Select translated text with `AppDecision.contentFor` in the SDK, host examples and console preview. Match the exact locale, then script, region, language and original. Preserve untagged publications. Only text varies. Store the complete map in one revision and cache entry. Retain the original decision for actions and keep dismissal and seen state independent of locale.
+8. Keep Supabase types and credentials out of the public decision model. Document public API changes, update the example, and flag breaking changes.
 
 ## Feature behavior
 
@@ -51,7 +52,7 @@ Apps must be able to use the SDK without installing the console or importing its
 | --- | --- |
 | Update management | Compare integer builds within one app and platform. Remember **Later** for the suggested build during the current session. A new requirement overrides a deferral. Open only host-configured store destinations. Recheck the build and policy after a store visit and on **Check again**. |
 | Maintenance mode | Validate an end time for immediate activation. Store the deadline in UTC and display it in local time. Reevaluate at expiry, on resume, and on manual retry. A cached maintenance rule cannot keep access blocked past its deadline. Recheck the update requirement before granting access. |
-| In-app messages | Support one active banner or dialog per target. Record dismissal locally by publication ID. Preserve that ID across refreshes and restores of the same publication. Assign a fresh ID to a new announcement. |
+| In-app messages | Preserve the publication ID for translation-only edits. Support one active banner or dialog per target. Record dismissal locally by publication ID. Preserve that ID across refreshes and restores of the same publication. Assign a fresh ID to a new announcement. |
 | What’s New | Establish a baseline on first use. Keep only the upgraded build pending. Resolve it when its notes appear or a successful lookup confirms there are none. A failed lookup can be retried. Never replay notes after a downgrade, an edit, or a restore. |
 | Change history and rollback | Show authorized administrators the target, actor, timestamp, feature, and before/after values. Preview the selected revision against current state. Restore only that item as a new change. Never delete prior history or reset local display records. |
 
@@ -74,9 +75,12 @@ Apps must be able to use the SDK without installing the console or importing its
 | Updates | Missing minimum, below and at the minimum, optional range, latest and newer builds, equal or invalid thresholds, deferral, and a later optional release that preserves an earlier minimum. |
 | Maintenance and priority | Early stop, deadline crossed online and offline, retry, overlap with an update requirement, and lower-priority content appearing only when eligible. |
 | Messages and What’s New | Dismissal, restart, replacement, withdrawal, first install, upgrade, skipped releases, downgrade, missing notes, and notes waiting behind a blocker. |
+| Published languages | Validate original and complete translations in SQL and Dart. Test a language switch offline, regional and script fallback, right-to-left text, translation-only edits and a restore of historical content. |
 | Presentation | The same decisions with default views, each custom builder, and the direct Dart API. Check back navigation, deep links, large text, screen readers, keyboard access, and failure to open the store. |
 | App lifecycle | Offline startup, valid and expired caches, resume, concurrent checks, and returning from the store with and without an update. |
 | Console, data, and history | Isolation by app and platform, anonymous and authenticated access, administrator scope, private history, stale edits, failed audit writes, rollback, and unchanged unrelated settings. |
+
+Use the [accessibility report](docs/accessibility.md) to repeat focus, semantics, contrast and large-text checks when presentation changes. Keep device results separate from widget tests.
 
 For each affected Flutter module, run `dart format` on changed Dart files, then run `flutter analyze` and `flutter test` from the module root. For native changes, verify the example app on each affected platform. Report simulated results separately from checks performed on physical devices and in the stores.
 

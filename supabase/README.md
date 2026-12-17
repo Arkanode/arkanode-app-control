@@ -72,7 +72,9 @@ supabase migration up
 supabase migration up --stack arkanode-app-control-device
 ```
 
-The [first migration](migrations/20261217190452_create_app_control_private_schema.sql) reserves the private schema. The [V1 migration](migrations/20261217193700_app_control_v1.sql) installs the four read-only client tables, administrator grants, revision history and three authenticated RPCs. To check an isolated local test database, run [contract.sql](tests/contract.sql) as the database owner in Studio's SQL editor. Expect `App Control database checks passed`. The test creates temporary fixtures and an audit failure trigger in a rolled-back transaction. Never run this test against live data.
+The [first migration](migrations/20261217190452_create_app_control_private_schema.sql) reserves the private schema. The [V1 migration](migrations/20261217193700_app_control_v1.sql) installs the four read-only client tables, administrator grants, revision history and three authenticated RPCs. The [localized content migration](migrations/20261217213411_localized_content.sql) adds `default_locale` and `translations` to these tables, validates language tags and fields, and updates the existing publish function. Apply it before using the latest console. Existing single-language values and historical entries are preserved. No new key, grant, schema exposure or service is required. See the [language walkthrough](../docs/supabase-setup.md#check-published-languages) for the shapes of the public fields.
+
+To check an isolated local test database, run [contract.sql](tests/contract.sql) as the database owner in Studio's SQL editor. Expect `App Control database checks passed`. The test creates temporary fixtures and an audit failure trigger in a rolled-back transaction. Never run this test against live data.
 
 ## Connect a test device
 

@@ -43,6 +43,12 @@ For example, publishing build 150 with a minimum of 140 blocks build 139, offers
 
 The SDK works before login and leaves the host’s Auth session alone. It uses integer builds, caches public content for up to six hours by default and stores dismissal and upgrade state on the device. It cannot install updates for users. Enforce sensitive restrictions independently in your backend. Neither client needs a Supabase secret key.
 
+## Publish in more than one language
+
+Write the original once and add translations in the [console](apps/admin/README.md#publish-translations). Preview a specific language before publishing. A reader using `fr-CA` sees the Canadian French translation when available, then French, then the original. The SDK keeps language changes independent of access decisions and prior dismissals. No translation service is required.
+
+The current source requires [three migrations](docs/supabase-setup.md#2-install-the-schema-once) for the updated console. The [accessibility report](docs/accessibility.md) records automated and native checks, fixes and remaining device work. These changes are newer than the 1.0.0 archives.
+
 ## Development
 
 The [1.0.0 release notes](docs/release-1.0.0.md) cover compatibility, how to build and verify the three archives, and the checks still needed before public distribution.
