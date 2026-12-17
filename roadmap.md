@@ -103,24 +103,28 @@ Steps 4 and 6 can proceed in parallel once step 3 is complete. Check off each ta
 
 ## 6. Build the Flutter admin console for macOS
 
-- [ ] Initialize `apps/admin/`, connect it to the team’s Supabase project, and clearly identify the active environment.
-- [ ] Handle sign-in, sign-out, session expiration, and access denial. Distinguish an empty list from a network error or insufficient permissions.
-- [ ] List the apps the administrator can manage and show iOS and Android settings separately. Allow a first publication on an authorized target with no existing data. Keep the selected app and platform visible across all five sections.
-- [ ] Verify keyboard navigation, readability, and layout as the window resizes.
+- [x] Initialize `apps/admin/`, connect it to the team’s Supabase project, and clearly identify the active environment.
+- [x] Handle sign-in, sign-out, session expiration, and access denial. Distinguish an empty list from a network error or insufficient permissions.
+- [x] List the apps the administrator can manage and show iOS and Android settings separately. Allow a first publication on an authorized target with no existing data. Keep the selected app and platform visible across all five sections.
+- [x] Verify keyboard navigation, readability, and layout as the window resizes.
 
 **Acceptance check** — Administrators see their apps and the actual policy values for each platform. Accounts without permission cannot publish changes, even through a direct API call.
 
+**Verification** — The [macOS console](apps/admin/README.md) compiled for Apple silicon and Intel. The native app signed in against an isolated Supabase project, published Android settings, verified the resulting revision, loaded history and signed out. Widget checks covered the 520 × 500 minimum window, resizing, keyboard focus, English and French, access denial and session expiry.
+
 ## 7. Publish changes and restore prior settings
 
-- [ ] Accept the display version, latest available build, minimum supported build, and optional message. Flag invalid values before saving.
-- [ ] Connect the **Require this version** checkbox to the minimum build. Preserve the previous minimum when an administrator publishes a later optional release. Allow administrators to lower or clear the minimum explicitly.
-- [ ] Start maintenance with a message and end time. Show the remaining window and allow an early stop. Warn before interrupting access.
-- [ ] Preview, publish, replace, and withdraw a banner or dialog. Edit and publish release notes for a specific build without changing its minimum supported build.
-- [ ] Show current and proposed values and use step 3 to preview what a user would see for the selected target, build, and time. Distinguish a fresh install from an upgrade.
-- [ ] Before requiring an update, prompt the administrator to verify that the build is available to the target devices, including during staged rollouts. Confirm the target and impact, save the policy, and read it back. Preserve the form input if the write fails.
-- [ ] Show private change history for the authorized target. Compare revisions, preview a restore, and confirm its impact before submitting it. Apply the same permissions and safety checks as a new publication. Detect conflicting edits before overwriting changes.
+- [x] Accept the display version, latest available build, minimum supported build, and optional message. Flag invalid values before saving.
+- [x] Connect the **Require this version** checkbox to the minimum build. Preserve the previous minimum when an administrator publishes a later optional release. Allow administrators to lower or clear the minimum explicitly.
+- [x] Start maintenance with a message and end time. Show the remaining window and allow an early stop. Warn before interrupting access.
+- [x] Preview, publish, replace, and withdraw a banner or dialog. Edit and publish release notes for a specific build without changing its minimum supported build.
+- [x] Show current and proposed values and use step 3 to preview what a user would see for the selected target, build, and time. Distinguish a fresh install from an upgrade.
+- [x] Before requiring an update, prompt the administrator to verify that the build is available to the target devices, including during staged rollouts. Confirm the target and impact, save the policy, and read it back. Preserve the form input if the write fails.
+- [x] Show private change history for the authorized target. Compare revisions, preview a restore, and confirm its impact before submitting it. Apply the same permissions and safety checks as a new publication. Detect conflicting edits before overwriting changes.
 
 **Acceptance check** — Raise the minimum from 140 to 150, then publish build 151 as optional. Build 149 must stay blocked. Lower the minimum to 140 and verify access. Separately, restore a previous announcement from history. Verify that the update settings and unrelated targets are untouched and the restore appears as a new entry.
+
+**Verification** — [Console tests](apps/admin/test/console_test.dart) cover review, withdrawal, restore, draft preservation and conflicts. The [live workflow test](apps/admin/tool/local_workflow_test.dart) exercised both platforms on a fresh and an upgraded project, including builds 140, 149, 150 and 151, a stale restore, stable announcement identity and independent settings. The SDK and preview agreed with the same local display assumptions.
 
 ## 8. Test the full workflow on iOS, Android, and macOS
 
