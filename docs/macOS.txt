@@ -1,0 +1,18 @@
+Arkanode App Control for macOS
+
+This local build uses an ad hoc signature. It includes Apple silicon and Intel
+code for macOS 12 or later. Only Apple silicon was tested.
+Public distribution requires separate signing and notarization. If your Mac
+cannot verify this build, run it from reviewed source using Flutter and Xcode.
+
+Use the source package's docs/supabase-setup.md to create your test project.
+Open the app and enter the project's URL, publishable key, administrator email
+and password. A confirmed Supabase account must also have an app-specific grant.
+Never enter a database password, secret key or service role key in the app.
+
+Check the project, app ID and platform before publishing. To recover access,
+lower the minimum supported build or end maintenance, then verify the result
+on a test device. Change history lets you inspect and restore a single item.
+
+The application source is licensed under Apache License 2.0. See LICENSE and
+THIRD_PARTY_NOTICES.txt in this directory.

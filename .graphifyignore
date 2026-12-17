@@ -1,0 +1,13 @@
+# Generated platform assets repeat the same launcher art at many resolutions.
+**/Assets.xcassets/
+**/res/mipmap-*/
+**/GeneratedPluginRegistrant.swift
+
+# Read the published screenshots under docs/images instead.
+**/build/
+**/.dart_tool/
+**/Pods/
+**/.swiftpm/
+**/.symlinks/
+dist/
+.env*
