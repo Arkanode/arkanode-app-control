@@ -1,6 +1,6 @@
 # Arkanode App Control
 
-**Product vision · Open source project in development**
+**Product vision · V1**
 
 Arkanode App Control lets teams manage updates, maintenance, and in-app communications across Flutter apps. Once a team integrates the SDK, it can change what users see without publishing another build. Administrators can review and undo a change for one app on one platform.
 
@@ -22,7 +22,7 @@ Apps that integrate the SDK can retain their own licenses, including proprietary
 | What’s New | Attach release notes to a specific build. | A one-time introduction after upgrading to that build. |
 | Change history and rollback | Inspect who changed what and restore an earlier setting. | Corrected settings take effect on the next successful check. History stays private to administrators. |
 
-These are the five V1 features. The behaviors below are proposed defaults for implementation and testing. The [roadmap](roadmap.md) tracks delivery and keeps later ideas separate.
+The [roadmap](roadmap.md) tracks these five features and keeps later ideas separate. See the [verification record](docs/verification.md) for tested environments and release limits.
 
 ## The three components
 
@@ -38,7 +38,7 @@ The Mac can stay offline after publication. The SDK reads published data directl
 
 The administrator selects an app and a platform in the console, then enters the latest available version, its build number, the minimum supported build, and an optional message for users.
 
-Selecting **Require this version** sets the minimum to the proposed build. The console shows the current and proposed minimums before publication. The administrator can lower or clear the minimum to lift a requirement. Publishing a later release as optional preserves the existing minimum.
+Selecting **Require this version** sets the minimum to the latest build. The console shows the current and proposed minimums before publication. The administrator can lower or clear the minimum to lift a requirement. Publishing a later release as optional preserves the existing minimum.
 
 For example, build 140 fixes a data loss issue. Build 150 adds an optional improvement. With the minimum set to 140 and the latest build set to 150, users see the following behavior.
 
@@ -76,7 +76,7 @@ For example, if an administrator accidentally raises the Android minimum from 14
 
 ## How the SDK chooses what to show
 
-When multiple features apply, the proposed order is **active maintenance → required update → What’s New → recommended update → in-app message**. Evaluate only enabled features. Show one screen or banner at a time. A blocking state takes priority over an optional screen. Reevaluate after a refresh, an action, or a deadline.
+When multiple features apply, the display order is **active maintenance → required update → What’s New → recommended update → in-app message**. Evaluate only enabled features. Show one screen or banner at a time. A blocking state takes priority over an optional screen. Reevaluate after a refresh, an action, or a deadline.
 
 For example, if a user upgrades during maintenance, show maintenance first. When it ends, check the installed build again. If the build is supported, show its pending release notes before any optional message. Waiting behind another screen never counts as a dismissal.
 
@@ -88,7 +88,7 @@ The host app adds one plugin, supplies its app ID and public connection settings
 
 ### Default SDK views
 
-In this proposed integration, the `builder` callback of `MaterialApp` wraps the navigator in a single gate. This covers deep links and restored routes.
+In the [SDK integration](packages/arkanode_app_control/INTEGRATION.md), the `builder` callback of `MaterialApp` wraps the navigator in a single gate. This covers deep links and restored routes.
 
 ```dart
 AppControlGate(
@@ -101,7 +101,7 @@ The built-in views are accessible and localizable. For updates, the screen expla
 
 ### Custom app widget
 
-An app can replace just the update screen with `updateBuilder` and keep the defaults elsewhere. The same approach applies to `maintenanceBuilder`, `messageBuilder`, and `whatsNewBuilder`. These API names are proposals for V1.
+An app can replace just the update screen with `updateBuilder` and keep the defaults elsewhere. The same approach applies to `maintenanceBuilder`, `messageBuilder`, and `whatsNewBuilder`. The [example](packages/arkanode_app_control/example/lib/presentation.dart) shows all four builders.
 
 ```dart
 AppControlGate(
@@ -122,7 +122,7 @@ The custom widget receives the display data and available actions. It can use th
 
 ## Published data and availability
 
-Each target is an `(app_id, platform)` pair. The proposed `app_update_policies` table holds at most one update policy per target. Maintenance, announcements, and release notes are separate so they can be changed independently. The following fields describe the update policy.
+Each target is an `(app_id, platform)` pair. The `app_update_policies` table holds at most one update policy per target. Maintenance, announcements, and release notes are separate so they can be changed independently. The following fields describe the update policy.
 
 | Field | Meaning |
 | --- | --- |
@@ -152,15 +152,15 @@ The first release targets a macOS console and Flutter apps for iOS and Android. 
 
 ## Documentation and AI-assisted setup
 
-During development, keep the migrations, configuration settings, and checks needed to reproduce an installation. **Once development is complete**, write and test two setup paths using the release artifacts.
+The manual and assisted workflows use the same migrations, configuration settings and checks.
 
 ### Manual setup
 
-A step-by-step guide will take users from an empty Supabase project to the first successful check in the example app. It will cover database setup, migrations and permissions, authentication, the first administrator, connecting the console and SDK, and publishing and removing a test policy. Each step will include the expected result and troubleshooting advice.
+The [Supabase setup guide](docs/supabase-setup.md) takes users from an empty project to the first successful check in the example app. It covers migrations, permissions, authentication, the first administrator, connecting both clients and exercising all five features.
 
 ### Setup with an AI assistant
 
-Users can ask an assistant to configure the tool for their app. Dedicated instructions will help the assistant inspect existing settings, ask only for missing information, explain proposed changes, and perform authorized operations. Secrets stay in the user’s environment. When the assistant lacks access, it will explain the manual steps.
+Users can ask an assistant to configure the tool for their app. [Dedicated instructions](docs/assistant-setup.md) help the assistant inspect existing settings, ask only for missing information, explain proposed changes, and perform authorized operations. Secrets stay in the user’s environment. When the assistant lacks access, it explains the manual steps.
 
 Both paths must produce the same verifiable outcome. On an independent test project, users can sign in to the console, change an update requirement, start and stop maintenance, dismiss a message, see release notes after an upgrade, and restore an earlier setting from history. Running setup again must preserve existing data, accounts, and history.
 

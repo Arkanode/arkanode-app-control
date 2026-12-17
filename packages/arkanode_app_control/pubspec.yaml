@@ -1,6 +1,7 @@
 name: arkanode_app_control
 description: Manage required and optional updates, maintenance, announcements and release notes in Flutter apps using your own Supabase project.
 version: 1.0.0
+repository: https://github.com/Arkanode/arkanode-app-control
 platforms:
   android:
   ios:

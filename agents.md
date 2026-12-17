@@ -22,9 +22,9 @@ Use the classic Git Flow preset with `main` for stable releases, `develop` for i
 - Keep setup independent of private Arkanode paths, accounts, and infrastructure.
 - Preserve work in progress. Limit each change to the requested behavior and its tests.
 - Write documentation, reports, Dart identifiers, and default UI text in English. Localize user-facing strings.
-- Before using a Flutter or Supabase API, check the documentation for the selected version. Follow the project’s pinned versions and conventions once they exist.
+- Before using a Flutter or Supabase API, check the documentation for the selected version. Use the tested toolchain and application lockfiles. The [verification record](docs/verification.md) lists versions and remaining checks.
 
-## Proposed directory layout
+## Directory layout
 
 | Path | Contents |
 | --- | --- |
@@ -33,7 +33,7 @@ Use the classic Git Flow preset with `main` for stable releases, `develop` for i
 | `packages/arkanode_app_control/example/` | Example host app demonstrating default views, custom widgets, and direct Dart API usage. |
 | `supabase/migrations/` | Schema, constraints, permissions, row-level security (RLS) policies, and server-side change tracking. |
 
-Create these directories as implementation progresses. Apps must be able to use the SDK without installing the console or importing its code. Reuse existing Flutter plugins for native operations when they meet the requirements.
+Apps must be able to use the SDK without installing the console or importing its code. Reuse existing Flutter plugins for native operations when they meet the requirements.
 
 ## Plugin contract
 
@@ -42,7 +42,7 @@ Create these directories as implementation progresses. Apps must be able to use 
 3. Offer one `AppControlGate` with built-in, accessible views. Support `updateBuilder`, `maintenanceBuilder`, `messageBuilder`, and `whatsNewBuilder` independently. Give each custom widget the same data and actions as its default view.
 4. Keep access decisions in the gate for both built-in and custom widgets. For required updates, `defer` is `null`. Back navigation, deep links, restored routes, store visits, and widget rebuilds must respect both blocking states.
 5. Also expose decisions and actions through Dart without rendering UI. Document that the host then enforces access and reports presentation and dismissal. Use the same evaluation and local state in each integration mode.
-6. Preserve navigation and form input during refresh. Show at most one view at a time. Use the proposed order **active maintenance → required update → What’s New → recommended update → in-app message**. A blocker preempts an optional view. A pending item is neither seen nor dismissed.
+6. Preserve navigation and form input during refresh. Show at most one view at a time. Use the order **active maintenance → required update → What’s New → recommended update → in-app message**. A blocker preempts an optional view. A pending item is neither seen nor dismissed.
 7. Keep Supabase types and credentials out of the public decision model. Document public API changes, update the example, and flag breaking changes.
 
 ## Feature behavior
@@ -84,11 +84,11 @@ For documentation changes, check local links, examples, and consistency across t
 
 ## Preparing the open source release
 
-Keep the complete official license text in the root `LICENSE` file. When creating the plugin, place an identical copy in `packages/arkanode_app_control/LICENSE`. Before each release, verify that all distributions, including the SDK archive, contain the license and any applicable attribution notices.
+Keep the complete official license text in the root `LICENSE` file and identical copies in `packages/arkanode_app_control/LICENSE` and `apps/admin/LICENSE`. Before each release, verify that all distributions, including the SDK archive, contain the license and any applicable attribution notices.
 
 **During development**, track migrations in the order they run and record any Supabase settings that require manual steps. For each parameter, specify its purpose, source, destination, and whether it is public or secret. Use fictional examples. After schema or permission changes, verify both a clean installation and an upgrade of an existing test database.
 
-**Once development is complete**, write the Supabase setup guide and separate instructions for the AI assistant helping the end user. Keep those setup instructions distinct from these development guidelines. Both setup paths must use the same migrations and checks.
+Maintain the [Supabase setup guide](docs/supabase-setup.md) and separate [instructions for the AI assistant helping the end user](docs/assistant-setup.md). Keep those setup instructions distinct from these development guidelines. Both setup paths must use the same migrations and checks.
 
 1. Document prerequisites, Supabase project selection, authentication, creation of the first administrator, permissions, console and plugin settings, and a walkthrough of all five features on a test app.
 2. Instruct the assistant to start with a read-only inspection. Identify the target project, detect completed steps, ask only for missing information, and show proposed changes before applying them.

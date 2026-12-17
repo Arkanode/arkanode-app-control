@@ -4,7 +4,7 @@ Use the console to publish settings for one app and platform, preview the result
 
 ## Start the console
 
-Prepare a [local Supabase project](../../supabase/README.md), apply both V1 migrations and give an email/password account access to a fictional app. From this directory, run the following with Flutter 3.50.2 and Xcode set up for macOS.
+Prepare a [local Supabase project](../../supabase/README.md), apply both V1 migrations and [grant an email/password account access](../../docs/supabase-setup.md) to a fictional app. From this directory, run the following with Flutter 3.50.2 and Xcode set up for macOS.
 
 ```sh
 flutter pub get

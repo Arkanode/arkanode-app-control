@@ -32,6 +32,12 @@ dart format --output=none --set-exit-if-changed apps/admin/tool
 
 All three modules passed formatting and static analysis. Tests exercise deep links, restored routes, large text, labeled controls, preserved drafts, and failure to open a store. Additional regression cases cover out-of-order network responses, skipped releases, downgrade, release notes waiting behind maintenance, withdrawal of a queued message, and multiple deferrals across a rollback.
 
+## Setup rehearsal
+
+The [manual path](supabase-setup.md) used a newly provisioned local database. The [assistant path](assistant-setup.md) used an independent local database upgraded from the schema-only migration. Tests created confirmed fictional identities using the local administrative Auth API. The Dashboard click path was reviewed separately. Both projects passed the guide’s SQL permission query, first-grant and repeated-grant checks, plus the same API and client workflows. Repeating migration and grant checks left the account and grant counts, previous settings and history digest unchanged. Test builds also accepted the public environment file format used in the guide.
+
+During development, tests revealed a system-back routing issue, a console layout overflow and a hidden sign-out action, inconsistent date parsing, lost local dismissals across modules and lost deferrals after rollback. The corrected implementations passed the affected tests before packaging.
+
 ## Native checks
 
 - **macOS** — Built the universal console and ran a separate debug copy on Apple silicon against local Supabase. Signed in, changed an Android rule, inspected the required-update warning, confirmed availability, published, verified readback, discarded a maintenance draft, opened private history and signed out. Inspected the rendered login, policy, review, preview and history screens.

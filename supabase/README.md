@@ -1,6 +1,6 @@
 # Arkanode App Control · Local Supabase setup
 
-This is the development setup for [roadmap step 1](../roadmap.md). It starts two local projects with separate PostgreSQL data directories and ports. No hosted account, remote project link, or production credentials are needed.
+This guide starts two local projects with separate PostgreSQL data directories and ports. No hosted account, remote project link, or production credentials are needed. Continue with the [operator and client setup](../docs/supabase-setup.md) after starting them.
 
 | Local project | Purpose | Client settings |
 | --- | --- | --- |
@@ -8,6 +8,8 @@ This is the development setup for [roadmap step 1](../roadmap.md). It starts two
 | Named project `arkanode-app-control-device` | Simulator, emulator, and isolated device tests | `.env.device.local` |
 
 ## Start both projects
+
+The CLI identifies local stacks by checkout and Git branch. With Git Flow, start the shared development stacks on `develop`. Running the same command on a feature branch can create a different database. Run `supabase stack list` to identify a prior stack and confirm its checkout, branch and name before selecting its ID with `--stack`. A missing default on another branch does not mean data was deleted. A source archive without Git metadata also gets its own identity.
 
 Run the following from the repository root. The verified setup uses Supabase CLI 3.6.0 on Apple silicon, the native runtime, PostgreSQL 17, `curl`, and `jq`. The [named local stack commands](https://supabase.com/docs/guides/local-development/running-multiple-local-projects) are experimental. Retest both projects after a CLI upgrade. The [service lockfile](supabase.lock) pins the service artifacts.
 
@@ -40,11 +42,11 @@ supabase status --stack arkanode-app-control-device --output-format json | jq -r
 
 | Setting | Source and destination | Exposure |
 | --- | --- | --- |
-| `SUPABASE_URL` | CLI `API_URL` for the selected project. Use it as the base URL in the future console and SDK. | Public endpoint. Keep the local service on the Mac. |
+| `SUPABASE_URL` | CLI `API_URL` for the selected project. Use it as the base URL in the console and SDK. | Public endpoint. Keep the local service on the Mac. |
 | `SUPABASE_PUBLISHABLE_KEY` | CLI `PUBLISHABLE_KEY` for the same project. Send it as the client API key. | Public. It grants no administrator identity. |
 | Database credentials, JWT signing material, secret and `service_role` keys | Managed by the local runtime. No client needs them. | Secret. Keep them out of source control, mobile builds, console settings, logs, graphs, and chat. |
 
-The [project configuration](config.jsonc) exposes only the `public` API schema and disables automatic grants for new tables. SQL grants and RLS for published content come in step 2. Realtime, Storage, Edge Functions, and Analytics are off. Studio and local mail capture are on.
+The [project configuration](config.jsonc) exposes only the `public` API schema and disables automatic grants for new tables. The V1 migration installs SQL grants and RLS for published content. Realtime, Storage, Edge Functions, and Analytics are off. Studio and local mail capture are on.
 
 **Auth setup.** Email authentication is enabled. Email confirmations are required. Self-registration and anonymous Auth accounts are disabled. The SDK reads public content with a publishable key before sign-in. Local Mailpit captures test mail. The site URL `http://127.0.0.1:3000` is a development placeholder. The console uses email and password. No redirect, external provider or hosted SMTP setting is needed.
 
@@ -78,7 +80,7 @@ The [first migration](migrations/20261217190452_create_app_control_private_schem
 - **Android Emulator** uses [the host loopback alias](https://developer.android.com/studio/run/emulator-networking-address) `10.0.2.2` in place of `127.0.0.1`, with the same API port and publishable key. Change only the client URL.
 - **Physical devices** cannot normally reach the Mac through their own loopback address. For USB Android, use an authorized ADB reverse mapping for the device API port only. For iOS, use a separate reachable test endpoint over HTTPS. Keep Studio, PostgreSQL, and Mailpit private. A hosted test project is outside this local setup.
 
-Local HTTP checks establish connectivity. Device platform policies and an integrated Flutter build still need separate testing.
+See the [example app](../packages/arkanode_app_control/example/README.md) for running a connected Flutter build. The [verification record](../docs/verification.md) distinguishes simulator results from physical devices.
 
 ## Stop without deleting data
 

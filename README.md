@@ -1,0 +1,50 @@
+# Arkanode App Control
+
+Control app updates, maintenance, in-app messages and release notes on iOS and Android. A Flutter SDK reads published settings from **your Supabase project**. A macOS console lets your team preview a change, publish it and restore a previous revision.
+
+![macOS console comparing a published Android update policy with the experience on build 149](docs/images/admin.png)
+
+## Try it without an account
+
+Use Flutter 3.50.2 with an iOS Simulator or Android Emulator. From the repository root, run the example without any connection settings.
+
+```sh
+cd packages/arkanode_app_control/example
+flutter pub get
+flutter run
+```
+
+Choose **Default**, **Custom**, or **Dart API**. Try a required update and select **Check again** to clear the simulated block. No network request or real store launch occurs in simulation mode.
+
+## What V1 controls
+
+| Feature | Behavior |
+| --- | --- |
+| Updates | Recommend a new build, set a mandatory minimum or lift it. A user can defer an optional release for the session. |
+| Maintenance | Pause access immediately. Set a return time or reopen early. The deadline still applies offline. |
+| Announcements | Display a banner or dialog. A dismissal stays on the device for that publication. |
+| What’s New | Show release notes once after an upgrade to the matching build. |
+| History and rollback | Inspect the actor, time and previous values. Restore a single item as a new revision. |
+
+<p>
+  <img src="docs/images/recommended-android.png" width="30%" alt="Optional Android update with Update and Later actions">
+  <img src="docs/images/required-ios.png" width="30%" alt="Required iOS update without a deferral option">
+  <img src="docs/images/whats-new-ios.png" width="30%" alt="Release notes after an upgrade on iOS">
+</p>
+
+## Connect your project
+
+1. Follow [Supabase setup](docs/supabase-setup.md) for a local or hosted test project. The [assistant instructions](docs/assistant-setup.md) cover the same steps with an AI assistant.
+2. Run the [macOS console](apps/admin/README.md). Sign in, select your authorized app and platform, then review and publish a test change.
+3. Connect the [example app](packages/arkanode_app_control/example/README.md) to the same project. Verify the decision, then test a restore in **Change history**.
+4. Add the [Flutter SDK](packages/arkanode_app_control/README.md) to your own app. Use the [integration guide](packages/arkanode_app_control/INTEGRATION.md) for feature selection, custom widgets, direct decisions, store listings and recovery.
+
+For example, publishing build 150 with a minimum of 140 blocks build 139, offers a recommendation on build 145 and allows build 150. Publishing 151 as optional keeps the previous minimum. Always verify that targeted devices can install a supported build before raising the minimum.
+
+The SDK works before login and leaves the host’s Auth session alone. It uses integer builds, caches public content for up to six hours by default and stores dismissal and upgrade state on the device. It cannot install updates for users. Enforce sensitive restrictions independently in your backend. Neither client needs a Supabase secret key.
+
+## Development
+
+See the [vision](vision.md), [roadmap and later ideas](roadmap.md), [development guidelines](agents.md), [local Supabase commands](supabase/README.md) and [verification record](docs/verification.md). The console and example support English and French. The SDK can use host-supplied translations.
+
+Arkanode App Control, including the SDK, migrations and documentation, is licensed under the [Apache License 2.0](LICENSE). Third-party software retains its own licenses.

@@ -155,12 +155,14 @@ Use two fictional apps, A and B. Start with no published content for either app.
 
 Once the behavior is stable, turn the development notes into two setup paths that use the same migrations.
 
-- [ ] Write the Supabase setup guide from an empty project through creation of the first administrator. Cover public and secret settings, permissions, connecting the console, publishing test content, and restoring an earlier setting from private history.
-- [ ] Write the SDK integration guide covering feature selection, default views, custom builders, the Dart API, store references, build numbering, local display state, priority, offline limitations, and recovery from blocking states.
-- [ ] Prepare instructions for the AI assistant helping the end user. Start with a read-only inspection, ask only for missing information, explain planned changes, and use authorized local access without asking for secrets in the conversation.
-- [ ] Explain manual steps, required confirmations before destructive operations or changes that could block real users, how to resume after an interruption, and final checks.
+- [x] Write the Supabase setup guide from an empty project through creation of the first administrator. Cover public and secret settings, permissions, connecting the console, publishing test content, and restoring an earlier setting from private history.
+- [x] Write the SDK integration guide covering feature selection, default views, custom builders, the Dart API, store references, build numbering, local display state, priority, offline limitations, and recovery from blocking states.
+- [x] Prepare instructions for the AI assistant helping the end user. Start with a read-only inspection, ask only for missing information, explain planned changes, and use authorized local access without asking for secrets in the conversation.
+- [x] Explain manual steps, required confirmations before destructive operations or changes that could block real users, how to resume after an interruption, and final checks.
 
 **Acceptance check** — Follow each setup path on a separate test project. Verify all five V1 features, including all three update decisions. Confirm that unauthorized changes and history reads fail. Run setup again without duplicates or loss of data or history.
+
+**Verification** — The [manual guide](docs/supabase-setup.md), [assistant instructions](docs/assistant-setup.md) and [integration guide](packages/arkanode_app_control/INTEGRATION.md) use the same schema and test plan. On separate disposable local projects, migration checks and scoped grants ran twice without duplicates or changes to prior history. The live client test covered all five features. The hosted commands were reviewed against CLI 3.6.0 help and were not applied to a cloud project.
 
 ## 10. Prepare the first open source release
 
