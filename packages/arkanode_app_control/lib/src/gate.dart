@@ -1,11 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show PredictiveBackEvent;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, PredictiveBackEvent, SystemUiOverlayStyle;
+import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 
 import '../control_core.dart';
 import 'config.dart';
 import 'controller.dart';
+import 'notice_scroll_view.dart';
 
 /// Override any default label or provide a complete translation.
 class AppControlStrings {
@@ -26,6 +29,7 @@ class AppControlStrings {
     this.dismiss = 'Dismiss',
     this.whatsNew = 'What’s new',
     this.continueLabel = 'Continue',
+    this.contentAndActions = 'Details and actions',
   });
   final String checking,
       requiredTitle,
@@ -42,7 +46,8 @@ class AppControlStrings {
       later,
       dismiss,
       whatsNew,
-      continueLabel;
+      continueLabel,
+      contentAndActions;
 
   static const french = AppControlStrings(
     checking: 'Vérification en cours…',
@@ -60,6 +65,7 @@ class AppControlStrings {
     dismiss: 'Fermer',
     whatsNew: 'Nouveautés',
     continueLabel: 'Continuer',
+    contentAndActions: 'Détails et actions',
   );
   static AppControlStrings of(BuildContext context) =>
       Localizations.maybeLocaleOf(context)?.languageCode == 'fr'
@@ -130,6 +136,7 @@ class AppControlGate extends StatefulWidget {
     this.messageBuilder,
     this.whatsNewBuilder,
     this.strings,
+    this.contentLocale,
   }) : _controller = null;
 
   /// Use an existing controller. The owner is responsible for disposal.
@@ -142,6 +149,7 @@ class AppControlGate extends StatefulWidget {
     this.messageBuilder,
     this.whatsNewBuilder,
     this.strings,
+    this.contentLocale,
   }) : _config = null;
 
   final AppControlConfig? _config;
@@ -153,12 +161,43 @@ class AppControlGate extends StatefulWidget {
   final Widget Function(BuildContext, WhatsNewViewData)? whatsNewBuilder;
   final AppControlStrings? strings;
 
+  /// Override the host locale for published content only, e.g. `fr-CA`.
+  final String? contentLocale;
+
   @override
   State<AppControlGate> createState() => _GateState();
 }
 
 class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
   late AppControlController _controller;
+  bool _covered = false;
+  FocusNode? _returnFocus;
+
+  void _trackFocus(bool covered) {
+    if (_covered == covered) return;
+    _covered = covered;
+    if (covered) {
+      final node = FocusManager.instance.primaryFocus;
+      if (node?.context?.findAncestorStateOfType<_GateState>() == this) {
+        _returnFocus = node;
+      }
+      return;
+    }
+    final previous = _returnFocus;
+    _returnFocus = null;
+    if (previous == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _covered) return;
+      // Deep links can replace the original route while it is covered.
+      final host = previous.context;
+      if (host != null &&
+          host.mounted &&
+          previous.canRequestFocus &&
+          (ModalRoute.of(host)?.isCurrent ?? true)) {
+        previous.requestFocus();
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -201,30 +240,51 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
     child: widget.child,
     builder: (context, child) {
       final captured = _controller.decision;
-      final item = captured.content;
+      final item = captured.contentFor(
+        widget.contentLocale ??
+            Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+      );
       final strings = widget.strings ?? AppControlStrings.of(context);
       final banner = item is Announcement && item.style == MessageStyle.banner;
+      final inline = banner && widget.messageBuilder == null;
       final hidden = !_controller.ready || captured.blocksAccess;
       final modal = hidden || (item != null && !banner);
+      _trackFocus(modal);
       return Stack(
         fit: StackFit.expand,
         children: [
-          AppControlBackGuard(
-            active: modal,
-            onDismiss: hidden ? null : () => _controller.dismiss(captured),
-            child: ExcludeSemantics(
-              excluding: modal,
-              child: ExcludeFocus(
-                excluding: modal,
-                child: IgnorePointer(
-                  ignoring: modal,
-                  child: TickerMode(
-                    enabled: !hidden,
-                    child: Offstage(offstage: hidden, child: child),
+          Column(
+            // Paint the banner after the navigator so its route cannot hide banner semantics.
+            verticalDirection: VerticalDirection.up,
+            children: [
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: inline,
+                  child: AppControlBackGuard(
+                    active: modal,
+                    onDismiss: hidden
+                        ? null
+                        : () => _controller.dismiss(captured),
+                    child: ExcludeSemantics(
+                      excluding: modal,
+                      child: ExcludeFocus(
+                        excluding: modal,
+                        child: IgnorePointer(
+                          ignoring: modal,
+                          child: TickerMode(
+                            enabled: !hidden,
+                            child: Offstage(offstage: hidden, child: child),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              if (inline)
+                Overlay.wrap(child: _overlay(context, captured, item, strings)),
+            ],
           ),
           if (!_controller.ready)
             Material(
@@ -234,14 +294,24 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
                 ),
               ),
             )
-          else if (item != null) ...[
+          else if (item != null && !inline) ...[
             if (!hidden && !banner)
               const ModalBarrier(dismissible: false, color: Color(0x70000000)),
             Overlay.wrap(
               key: ValueKey(captured.kind),
               child: Builder(
-                builder: (context) =>
-                    _overlay(context, captured, item, strings),
+                builder: (context) {
+                  final view = _overlay(context, captured, item, strings);
+                  if (banner) return view;
+                  return CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): () {
+                        if (!hidden) _controller.dismiss(captured);
+                      },
+                    },
+                    child: FocusScope(autofocus: true, child: view),
+                  );
+                },
               ),
             ),
           ],
@@ -262,10 +332,12 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
         final data = UpdateViewData._(item, _controller, captured);
         return widget.updateBuilder?.call(context, data) ??
             _Panel(
+              scrollLabel: s.contentAndActions,
               fullscreen: data.isRequired,
               icon: Icons.system_update_rounded,
               eyebrow: '${s.version} ${data.latestVersion}',
               title: data.isRequired ? s.requiredTitle : s.optionalTitle,
+              bodyLocale: data.message == null ? null : item.locale,
               body:
                   data.message ??
                   (data.isRequired ? s.requiredBody : s.optionalBody),
@@ -293,9 +365,11 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
           alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
         );
         return _Panel(
+          scrollLabel: s.contentAndActions,
           fullscreen: true,
           icon: Icons.schedule_rounded,
           title: s.maintenance,
+          bodyLocale: item.locale,
           body: data.message,
           detail: '${s.returnTime} · $date · $time',
           error: data.unavailable ? s.offline : null,
@@ -310,8 +384,11 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
             (item.style == MessageStyle.banner
                 ? _Banner(data, s)
                 : _Panel(
+                    scrollLabel: s.contentAndActions,
                     icon: Icons.campaign_outlined,
                     title: item.title,
+                    titleLocale: item.locale,
+                    bodyLocale: item.locale,
                     body: item.body,
                     action: s.dismiss,
                     onAction: dismiss,
@@ -323,9 +400,12 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
               WhatsNewViewData._(item, dismiss),
             ) ??
             _Panel(
+              scrollLabel: s.contentAndActions,
               icon: Icons.auto_awesome_outlined,
               eyebrow: s.whatsNew,
               title: item.title,
+              titleLocale: item.locale,
+              bodyLocale: item.locale,
               body: item.body,
               action: s.continueLabel,
               onAction: dismiss,
@@ -343,8 +423,44 @@ class _GateState extends State<AppControlGate> with WidgetsBindingObserver {
   }
 }
 
+/// Renders published text in its own reading language and direction.
+/// A custom builder can pass the content's resolved [ControlContent.locale].
+class AppControlText extends StatelessWidget {
+  const AppControlText(this.text, {super.key, this.locale, this.style});
+
+  final String text;
+  final String? locale;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = canonicalContentLocale(locale);
+    if (tag == null) return Text(text, style: style);
+    final parts = tag.split('-');
+    final language = Locale.fromSubtags(
+      languageCode: parts.first,
+      scriptCode: parts.length > 1 && parts[1].length == 4 ? parts[1] : null,
+      countryCode: parts.length > 1 && parts.last.length != 4
+          ? parts.last
+          : null,
+    );
+    return Semantics(
+      localeForSubtree: language,
+      child: Text(
+        text,
+        locale: language,
+        textDirection: Bidi.isRtlLanguage(tag)
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+        style: style,
+      ),
+    );
+  }
+}
+
 class _Panel extends StatelessWidget {
   const _Panel({
+    required this.scrollLabel,
     required this.icon,
     required this.title,
     required this.body,
@@ -358,11 +474,14 @@ class _Panel extends StatelessWidget {
     this.onSecondary,
     this.checking = false,
     this.checkingLabel,
+    this.titleLocale,
+    this.bodyLocale,
   });
   final IconData icon;
   final bool fullscreen, checking;
   final String? eyebrow, detail, error, secondary, checkingLabel;
-  final String title, body, action;
+  final String title, body, action, scrollLabel;
+  final String? titleLocale, bodyLocale;
   final VoidCallback? onAction, onSecondary;
 
   @override
@@ -373,7 +492,8 @@ class _Panel extends StatelessWidget {
     final panel = LayoutBuilder(
       builder: (context, box) {
         final padding = fullscreen ? 24.0 : 20.0;
-        return SingleChildScrollView(
+        return NoticeScrollView(
+          label: scrollLabel,
           padding: EdgeInsets.all(padding),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -416,8 +536,10 @@ class _Panel extends StatelessWidget {
                     ],
                     Semantics(
                       header: true,
-                      child: Text(
+                      namesRoute: true,
+                      child: AppControlText(
                         title,
+                        locale: titleLocale,
                         style:
                             (fullscreen
                                     ? text.headlineLarge
@@ -426,8 +548,9 @@ class _Panel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(
+                    AppControlText(
                       body,
+                      locale: bodyLocale,
                       style: text.bodyLarge?.copyWith(
                         height: 1.5,
                         color: colors.onSurfaceVariant,
@@ -513,13 +636,7 @@ class _Panel extends StatelessWidget {
               ),
             ),
           );
-    return Semantics(
-      scopesRoute: true,
-      namesRoute: true,
-      label: title,
-      explicitChildNodes: true,
-      child: FocusScope(autofocus: true, child: view),
-    );
+    return Semantics(scopesRoute: true, explicitChildNodes: true, child: view);
   }
 }
 
@@ -530,52 +647,76 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 560,
-              maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-            ),
-            child: Material(
-              color: theme.colorScheme.surfaceContainerHigh,
-              elevation: 4,
-              borderRadius: BorderRadius.circular(20),
-              child: Semantics(
-                liveRegion: true,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              data.message.title,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: theme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: ColoredBox(
+        color: theme.colorScheme.surface,
+        child: SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 560,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                ),
+                child: Material(
+                  color: theme.colorScheme.surfaceContainerHigh,
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: NoticeScrollView(
+                            label: strings.contentAndActions,
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: AppControlText(
+                                    data.message.title,
+                                    locale: data.message.locale,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                AppControlText(
+                                  data.message.body,
+                                  locale: data.message.locale,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              data.message.body,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                        Tooltip(
+                          message: strings.dismiss,
+                          excludeFromSemantics: true,
+                          child: IconButton(
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size.square(48),
+                            ),
+                            onPressed: data.dismiss,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              semanticLabel: strings.dismiss,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      tooltip: strings.dismiss,
-                      onPressed: data.dismiss,
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

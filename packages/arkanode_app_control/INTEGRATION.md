@@ -1,6 +1,6 @@
 # Integrating the Flutter SDK
 
-Use the [example](example/README.md) to compare the three integration modes first. Installing the console on the developer’s machine is optional. The team needs a configured Supabase project with both V1 migrations and an operator who can undo a publication.
+Use the [example](example/README.md) to compare the three integration modes first. Installing the console on the developer’s machine is optional. The team needs a configured Supabase project with all three migrations through `20261217213411` and an operator who can undo a publication.
 
 ## Install from a release
 
@@ -36,7 +36,19 @@ Omitting `enabled` selects updates only. Pass `enabled: {ControlFeature.maintena
 
 ## Default and custom views
 
-Install the gate once in `MaterialApp.builder` above the navigator. Use a stable configuration. A gate created with `config` owns its controller. If using `AppControlGate.controlled`, create one controller for the session and dispose it yourself. English is the fallback language. To select French automatically, include `Locale('fr')` in the host's supported locales and use `GlobalMaterialLocalizations.delegates`. Supply `strings` to translate the default labels into another language. The server delivers the exact published text.
+Install the gate once in `MaterialApp.builder` above the navigator. Use a stable configuration. A gate created with `config` owns its controller. If using `AppControlGate.controlled`, create one controller for the session and dispose it yourself. English is the fallback language. To select French automatically, include `Locale('fr')` in the host's supported locales and use `GlobalMaterialLocalizations.delegates`. Supply `strings` to translate the default labels into another language. These labels are independent of text published from the console.
+
+### Published languages
+
+Publish one original message and optional complete translations. Each supported tag has a two- or three-letter language, an optional four-letter script and an optional two-letter or three-digit region. Examples include `en`, `fr-CA`, `es-419` and `zh-Hant-TW`. The console normalizes case and underscores. Private-use extensions and variants are outside this format.
+
+The gate follows the locale resolved by the host. Include each locale you want Flutter to select in `supportedLocales`. A host that resolves `fr-CA` to `fr` can pass `contentLocale: 'fr-CA'` to either gate constructor to retain the regional preference. This changes published copy only. Use `AppControlStrings` for buttons, status messages and built-in headings.
+
+The SDK looks for the exact tag, then language with script, then language with region, then the base language, then the original. For `zh-Hant-TW` the sequence is `zh-Hant-TW`, `zh-Hant`, `zh-TW`, `zh` and the original. Matching includes the original at its own tag. A request for `fr` never selects a sibling like `fr-BE` without an exact match unless that is the original. Missing and unsupported tags use the original. Older untagged rows still work.
+
+The gate passes resolved text to all four builders. Use `AppControlText` with the resolved `locale` to provide reading direction and a language hint for assistive technology. Keep the host’s own labels in the UI language. A custom banner must leave the host’s focused controls visible. The built-in banner reserves space above the navigator and keeps its close button outside the scrollable text.
+
+### Custom views
 
 Each builder replaces just one view. Here the host keeps the rest of the defaults.
 
@@ -49,7 +61,8 @@ AppControlGate(
         padding: const EdgeInsets.all(24),
         children: [
           Text('Version ${update.latestVersion}'),
-          if (update.message != null) Text(update.message!),
+          if (update.message != null)
+            AppControlText(update.message!, locale: update.policy.locale),
           if (update.storeFailed) const Text('Open the store manually or retry.'),
           FilledButton(onPressed: update.openStore, child: const Text('Update')),
           TextButton(
@@ -73,10 +86,32 @@ The other builders receive `MaintenanceViewData` with local return time and retr
 The [direct example](example/lib/presentation.dart) keeps the host navigator mounted and owns its visibility. Call `WidgetsFlutterBinding.ensureInitialized()` before starting native lookups.
 
 1. Create `AppControlController(config)` once and register a listener. Call `start()` on launch. Render a waiting view until `ready`.
-2. Read `decision.kind`, `decision.content` and `decision.blocksAccess`. Never grant access while blocked. Hide the host navigator, suppress input, focus and semantics, and handle back and deep links. `AppControlBackGuard` can route Android back while a modal is visible.
+2. Read `decision.kind` and `decision.blocksAccess`. Obtain display data with `decision.contentFor(languageTag)`. The `content` property always holds the original. Never grant access while blocked. Hide the host navigator, suppress input, focus and semantics, and handle back and deep links. `AppControlBackGuard` can route Android back while a modal is visible.
 3. Render only the selected item. Priority is maintenance, required update, What’s New, recommended update, then a message. Report `presented(capturedDecision)` only after a visible frame. Report `dismiss(capturedDecision)` on an optional action. Passing a stale decision cannot dismiss newer content.
 4. Call `openStore()` on update. A false result means the host should explain how to open the store manually. Call `refresh()` on retry. The controller handles resume and checks the build again after store visits.
 5. Remove listeners and call `dispose()` on shutdown. The standalone `control_core.dart` evaluator also works without Flutter bindings when a host supplies every input explicitly.
+
+For example, a host can render one announcement using the same decision for every language. Rebuild when the active locale changes. Report actions with the captured decision so a new publication cannot be dismissed accidentally.
+
+```dart
+final captured = controller.decision;
+final copy = captured.contentFor(Localizations.localeOf(context).toLanguageTag());
+if (copy is Announcement) {
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Semantics(header: true, child: AppControlText(copy.title, locale: copy.locale)),
+      AppControlText(copy.body, locale: copy.locale),
+      TextButton(
+        onPressed: () => controller.dismiss(captured),
+        child: Text(AppControlStrings.of(context).dismiss),
+      ),
+    ],
+  );
+}
+```
+
+Cache entries contain all published languages. Locale changes use those entries immediately, including offline. One translation cannot change the build threshold, deadline, presentation, dismissal ID or release build. A malformed response uses the existing per-feature failure path.
 
 ## Failure and recovery
 

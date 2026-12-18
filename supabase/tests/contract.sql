@@ -141,6 +141,87 @@ begin
   assert (select publication_id = original from public.app_messages where app_id = app);
 end $$;
 
+-- Locale data is part of the same revision. A translation cannot set a
+-- different deadline, build, presentation or announcement identity.
+do $$
+declare
+  app text := 'com.example.contract';
+  notice jsonb := '{"title":"Notice","body":"First","presentation":"dialog",
+    "default_locale":"en","translations":{"fr":{"title":"Info","body":"Première"}}}';
+  first_id uuid;
+  a bigint; b bigint; v bigint; n bigint;
+  invalid jsonb;
+  audit jsonb;
+begin
+  a := public.app_control_publish(app,'ios','message',0,0,notice);
+  select publication_id into first_id from public.app_messages where app_id=app and platform='ios';
+  b := public.app_control_publish(app,'ios','message',0,a,
+    jsonb_set(notice,'{translations,fr,body}','"Révisée"'));
+  assert (select publication_id = first_id and translations#>>'{fr,body}' = 'Révisée'
+          from public.app_messages where app_id=app and platform='ios');
+  audit := public.app_control_read(app,'ios',true);
+  assert audit->0->'before_value' = audit->1->'after_value';
+  assert audit->0#>>'{after_value,default_locale}' = 'en';
+  foreach invalid in array array[
+    '{"translations":null}'::jsonb,
+    '{"translations":[]}'::jsonb,
+    '{"default_locale":null}'::jsonb,
+    '{"default_locale":"en_US"}'::jsonb,
+    '{"translations":{"en":{"title":"X","body":"Y"}}}'::jsonb,
+    '{"translations":{"FR":{"title":"X","body":"Y"}}}'::jsonb,
+    '{"translations":{"de":{"title":"X"}}}'::jsonb,
+    '{"translations":{"fr":{"title":"X","body":null}}}'::jsonb,
+    '{"translations":{"fr":{"title":"X","body":"  "}}}'::jsonb,
+    '{"translations":{"fr":{"title":"X","body":"Y","publication_id":"bad"}}}'::jsonb,
+    jsonb_set(notice,'{translations,fr,title}',to_jsonb(repeat('é',161)))
+  ] loop
+    begin
+      perform public.app_control_publish(app,'ios','message',0,b,notice||invalid);
+      raise exception 'Accepted an invalid translation';
+    exception when check_violation or invalid_parameter_value then null;
+    end;
+  end loop;
+  perform pg_temp.reject(format('select public.app_control_publish(%L,''ios'',''message'',0,%s,%L)',
+    app,b,notice - 'translations' - 'default_locale'),'22023');
+  assert public.app_control_read(app,'ios',true) = audit;
+  assert (select translations#>>'{fr,body}' = 'Révisée' from public.app_messages where app_id=app and platform='ios');
+  perform public.app_control_publish(app,'ios','message',0,b,null,a);
+  assert (select publication_id = first_id and translations = notice->'translations'
+          from public.app_messages where app_id=app and platform='ios');
+
+  perform pg_temp.reject(format('select public.app_control_publish(%L,''ios'',''update'',0,0,%L)',
+    app,'{"latest_version":"2","latest_build":200,"message":"Update","default_locale":"en",
+      "translations":{"fr":{"message":"Mise à jour","min_build":1}}}'),'23514');
+  v := public.app_control_publish(app,'ios','update',0,0,
+    '{"latest_version":"2","latest_build":200,"min_build":190,"message":"Update",
+      "default_locale":"en","translations":{"fr-CA":{"message":"Mise à jour"}}}');
+  assert (select min_build=190 and translations#>>'{fr-CA,message}'='Mise à jour'
+          from public.app_update_policies where app_id=app and platform='ios');
+  perform public.app_control_publish(app,'ios','maintenance',0,0,
+    jsonb_build_object('message','Pause','ends_at',clock_timestamp()+interval '1 hour','default_locale','en',
+      'translations','{"zh-Hant-TW":{"message":"維護中"}}'::jsonb));
+  n := public.app_control_publish(app,'ios','notes',200,0,
+    '{"title":"New","body":"News","default_locale":"en",
+      "translations":{"es-419":{"title":"Nuevo","body":"Novedades"}}}');
+  assert (select translations#>>'{es-419,body}'='Novedades' from public.app_release_notes
+          where app_id=app and platform='ios' and build=200);
+  perform public.app_control_publish(app,'ios','notes',200,n,null);
+  assert not exists(select from public.app_release_notes where app_id=app and platform='ios');
+  perform public.app_control_publish(app,'ios','update',0,v,null);
+end $$;
+
+set local role anon;
+do $$
+begin
+  assert (select translations#>>'{fr,title}'='Info' from public.app_messages
+          where app_id='com.example.contract' and platform='ios');
+  assert (select translations#>>'{zh-Hant-TW,message}'='維護中' from public.app_maintenance
+          where app_id='com.example.contract' and platform='ios');
+  perform pg_temp.reject('update public.app_messages set translations = ''{}''','42501');
+  perform pg_temp.reject('select * from app_control_private.history','42501');
+end $$;
+
+set local role authenticated;
 set local request.jwt.claim.sub = '72000000-0000-4000-8000-000000000002';
 do $$
 begin
@@ -152,7 +233,7 @@ set local role anon;
 do $$
 begin
   assert (select count(*)=1 from public.app_update_policies where app_id = 'com.example.contract');
-  assert (select count(*)=1 from public.app_messages where app_id = 'com.example.contract');
+  assert (select count(*)=2 from public.app_messages where app_id = 'com.example.contract');
   assert (select count(*)=2 from public.app_release_notes where app_id = 'com.example.contract');
 end $$;
 rollback;

@@ -35,14 +35,12 @@ class _Session extends StatefulWidget {
 }
 
 class _SessionState extends State<_Session> {
-  final url = TextEditingController(
-    text: const String.fromEnvironment('SUPABASE_URL'),
-  );
-  final key = TextEditingController(
+  final url = FormInput(text: const String.fromEnvironment('SUPABASE_URL'));
+  final key = FormInput(
     text: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
   );
-  final email = TextEditingController();
-  final password = TextEditingController();
+  final email = FormInput();
+  final password = FormInput();
   final form = GlobalKey<FormState>();
   ConsoleApi? api;
   List<String> apps = [];
@@ -74,7 +72,7 @@ class _SessionState extends State<_Session> {
   }
 
   Future<void> connect() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy || !validateAndFocus(form)) return;
     setState(() {
       busy = true;
       problem = null;
@@ -114,7 +112,8 @@ class _SessionState extends State<_Session> {
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, box) {
-          final wide = box.maxWidth >= 900;
+          final wide =
+              box.maxWidth >= 900 && box.maxHeight >= 560 && !context.largeText;
           final fields = Form(
             key: form,
             child: Column(
@@ -125,13 +124,16 @@ class _SessionState extends State<_Session> {
                   const Align(alignment: Alignment.centerLeft, child: Mark()),
                   const SizedBox(height: 20),
                 ],
-                Text(
-                  context.tr(
-                    'Sign in to App Control',
-                    'Connexion à App Control',
-                  ),
-                  style: context.type.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    context.tr(
+                      'Sign in to App Control',
+                      'Connexion à App Control',
+                    ),
+                    style: context.type.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -267,26 +269,26 @@ class _SessionState extends State<_Session> {
     );
   }
 
-  Widget field(TextEditingController controller, String label, IconData icon) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: TextFormField(
-          controller: controller,
-          enabled: !busy,
-          obscureText: controller == password,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: controller == password
-              ? TextInputAction.done
-              : TextInputAction.next,
-          onFieldSubmitted: controller == password ? (_) => connect() : null,
-          validator: (s) => s == null || s.trim().isEmpty
-              ? context.tr('Required', 'Champ obligatoire')
-              : null,
-          decoration: InputDecoration(
-            labelText: label,
-            prefixIcon: Icon(icon, size: 20),
-          ),
-        ),
-      );
+  Widget field(FormInput controller, String label, IconData icon) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: TextFormField(
+      controller: controller,
+      focusNode: controller.focus,
+      enabled: !busy,
+      obscureText: controller == password,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: controller == password
+          ? TextInputAction.done
+          : TextInputAction.next,
+      onFieldSubmitted: controller == password ? (_) => connect() : null,
+      validator: (s) => s == null || s.trim().isEmpty
+          ? context.tr('Required', 'Champ obligatoire')
+          : null,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+      ),
+    ),
+  );
 }

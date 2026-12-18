@@ -10,6 +10,7 @@ Widget customGate(
   controller: controller,
   updateBuilder: (_, data) => HostNotice(
     blocking: data.isRequired,
+    bodyLocale: data.message == null ? null : data.policy.locale,
     title: '${labels.version} ${data.latestVersion}',
     body:
         data.message ??
@@ -26,13 +27,17 @@ Widget customGate(
   ),
   maintenanceBuilder: (_, data) => HostNotice(
     blocking: true,
+    bodyLocale: data.maintenance.locale,
     title: labels.maintenance,
-    body: '${data.message}\n\n${labels.returnTime} · ${localTime(data.endsAt)}',
+    body: data.message,
+    detail: '${labels.returnTime} · ${localTime(data.endsAt)}',
     primary: labels.retry,
     onPrimary: data.retry,
     error: data.unavailable ? labels.offline : null,
   ),
   messageBuilder: (_, data) => HostNotice(
+    bodyLocale: data.message.locale,
+    titleLocale: data.message.locale,
     title: data.message.title,
     body: data.message.body,
     primary: labels.dismiss,
@@ -40,6 +45,8 @@ Widget customGate(
     banner: data.message.style == MessageStyle.banner,
   ),
   whatsNewBuilder: (_, data) => HostNotice(
+    bodyLocale: data.notes.locale,
+    titleLocale: data.notes.locale,
     title: data.notes.title,
     body: data.notes.body,
     primary: labels.continueLabel,
@@ -63,7 +70,9 @@ class DirectGate extends StatelessWidget {
     builder: (context, navigator) {
       final labels = AppControlStrings.of(context);
       final decision = controller.decision;
-      final data = decision.content;
+      final data = decision.contentFor(
+        Localizations.localeOf(context).toLanguageTag(),
+      );
       final block = !controller.ready || decision.blocksAccess;
       final banner = data is Announcement && data.style == MessageStyle.banner;
       final covered = block || (data != null && !banner);
@@ -111,6 +120,7 @@ class DirectGate extends StatelessWidget {
             switch (data) {
               UpdatePolicy() => HostNotice(
                 blocking: block,
+                bodyLocale: data.message == null ? null : data.locale,
                 title: '${labels.version} ${data.latestVersion}',
                 body:
                     data.message ??
@@ -130,9 +140,10 @@ class DirectGate extends StatelessWidget {
               ),
               Maintenance() => HostNotice(
                 blocking: true,
+                bodyLocale: data.locale,
                 title: labels.maintenance,
-                body:
-                    '${data.message}\n\n${labels.returnTime} · ${localTime(data.endsAt)}',
+                body: data.message,
+                detail: '${labels.returnTime} · ${localTime(data.endsAt)}',
                 primary: labels.retry,
                 onPrimary: controller.refresh,
                 error:
@@ -143,6 +154,8 @@ class DirectGate extends StatelessWidget {
                     : null,
               ),
               Announcement() => HostNotice(
+                titleLocale: data.locale,
+                bodyLocale: data.locale,
                 title: data.title,
                 body: data.body,
                 banner: banner,
@@ -150,6 +163,8 @@ class DirectGate extends StatelessWidget {
                 onPrimary: close,
               ),
               ReleaseNotes() => HostNotice(
+                titleLocale: data.locale,
+                bodyLocale: data.locale,
                 title: data.title,
                 body: data.body,
                 primary: labels.continueLabel,
@@ -170,6 +185,9 @@ class HostNotice extends StatelessWidget {
     required this.body,
     required this.primary,
     required this.onPrimary,
+    this.titleLocale,
+    this.bodyLocale,
+    this.detail,
     this.secondary,
     this.onSecondary,
     this.error,
@@ -177,7 +195,7 @@ class HostNotice extends StatelessWidget {
     this.blocking = false,
   });
   final String title, body, primary;
-  final String? secondary, error;
+  final String? secondary, error, titleLocale, bodyLocale, detail;
   final VoidCallback onPrimary;
   final VoidCallback? onSecondary;
   final bool banner, blocking;
@@ -218,8 +236,9 @@ class HostNotice extends StatelessWidget {
                     ],
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: AppControlText(
                         title,
+                        locale: titleLocale,
                         style: text.headlineSmall?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
@@ -227,12 +246,22 @@ class HostNotice extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
+                    AppControlText(
                       body,
+                      locale: bodyLocale,
                       style: text.bodyLarge?.copyWith(
                         color: const Color(0xffdaf1f0),
                       ),
                     ),
+                    if (detail != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        detail!,
+                        style: text.bodyMedium?.copyWith(
+                          color: const Color(0xffdaf1f0),
+                        ),
+                      ),
+                    ],
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),

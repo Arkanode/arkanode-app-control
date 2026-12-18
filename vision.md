@@ -99,6 +99,14 @@ AppControlGate(
 
 The built-in views are accessible and localizable. For updates, the screen explains the reason, shows the available version, and offers **Update**. The store handles installation. **Later** is available only for recommended updates. If the store fails to open, the screen explains how to find the app and offers a retry.
 
+### Languages and accessibility
+
+The console and built-in SDK labels support English and French. An app can provide its own labels. Operators can publish translations in other languages for update explanations, maintenance, announcements and release notes. The [language selection rules](packages/arkanode_app_control/INTEGRATION.md#published-languages) apply equally to preview, default widgets, host builders and direct decisions. The original remains available offline with the other variants whenever the cache is valid.
+
+Each item has one revision across languages. A change to translations alone preserves an existing announcement's dismissal ID. Restoring a revision restores the language set with it. Language changes cannot weaken a required update, change a deadline or resurface seen release notes. Existing untagged text remains valid.
+
+Readers should be able to reach every action by keyboard and assistive technology, including at large text sizes. Keep focus inside a dialog and return it to the previous control when that control is still on the active page. A banner leaves the app usable. See the [accessibility report](docs/accessibility.md) for the tested scope.
+
 ### Custom app widget
 
 An app can replace just the update screen with `updateBuilder` and keep the defaults elsewhere. The same approach applies to `maintenanceBuilder`, `messageBuilder`, and `whatsNewBuilder`. The [example](packages/arkanode_app_control/example/lib/presentation.dart) shows all four builders.
@@ -131,6 +139,8 @@ Each target is an `(app_id, platform)` pair. The `app_update_policies` table hol
 | `latest_build` | Latest build available to the target users. |
 | `min_build` | Lowest supported build. SQL `NULL` makes updates optional. |
 | `message` | Optional explanation for the update. The SDK uses localized copy when this field is empty. This field is independent of in-app announcements. |
+| `default_locale` | Original language tag, required for translated copy. |
+| `translations` | Optional language map of complete text variants. Update translations contain only `message`. |
 
 Build numbers must be strictly increasing integers for each app and platform. The minimum cannot exceed the latest build. Apps that reset their build counter for each release must adapt their numbering before using this model.
 

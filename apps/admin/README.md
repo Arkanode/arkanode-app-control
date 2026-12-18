@@ -4,7 +4,7 @@ Use the console to publish settings for one app and platform, preview the result
 
 ## Start the console
 
-Prepare a [local Supabase project](../../supabase/README.md), apply both V1 migrations and [grant an email/password account access](../../docs/supabase-setup.md) to a fictional app. From this directory, run the following with Flutter 3.50.2 and Xcode set up for macOS.
+Prepare a [local Supabase project](../../supabase/README.md), apply all three migrations through `20261217213411` and [grant an email/password account access](../../docs/supabase-setup.md) to a fictional app. From this directory, run the following with Flutter 3.50.2 and Xcode set up for macOS.
 
 ```sh
 flutter pub get
@@ -24,6 +24,19 @@ Enter your email address and password in the app. A successful session lives in 
 5. In **Change history**, expand a revision and select **Review restore**. The restore writes a new revision for that item. An earlier withdrawal removes the item. A past maintenance deadline cannot be restored. An announcement retains its original dismissal ID when restored.
 
 Choose **Withdraw** to remove content or **End maintenance** to resume service. A separate update minimum can still block access. Mobile clients refresh at launch, on eligible resumes and during explicit checks. A successful console write cannot force an offline device to reconnect.
+
+## Publish translations
+
+Choose the app and platform first. The same build limits, deadline and presentation apply to every language.
+
+1. Enter the original copy. **Original language** starts with the console language for a new item. Older entries can have an empty tag. Identify the actual language before adding translations.
+2. Select **Add translation** and enter a code such as `fr`, `fr-CA` or `zh-Hant`. The editor normalizes case and underscores. Use each code only once, including the original. Enter a full message for an update or maintenance. For announcements and release notes, supply both title and content.
+3. In **User preview**, try **Preview language** `fr-CA`. With an English original and only `fr` translated, the preview reports `fr`. Try `es` and check the English original. The preview uses the same [matching rules](../../packages/arkanode_app_control/INTEGRATION.md#published-languages) and priority as the app. A higher-priority policy may hide the draft.
+4. Review the changes by language. The trash button removes one translation from the draft after confirmation if it contains text. Publishing saves all languages together. Withdrawing removes the entire item. Restoring a revision restores its complete set of languages.
+
+Correcting only a language tag or translation keeps an announcement's dismissal ID. Changing the original title, body or presentation creates a new announcement. Publishing unchanged copy again intentionally creates a new ID. Editing notes never replays a build already shown.
+
+The interface is available in English and French. Operators supply translations for readers. No translation service receives the text. All languages are public once published. See [accessibility checks](../../docs/accessibility.md) for keyboard controls, zoom and remaining manual tests.
 
 ## Verify
 

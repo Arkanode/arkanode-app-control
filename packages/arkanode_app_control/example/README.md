@@ -2,7 +2,7 @@
 
 Run `flutter pub get` and `flutter run` from this directory on an iPhone or Android target. With no connection settings, the app uses an in-memory simulation. Try **Default**, **Custom**, and **Dart API**. Each simulation lasts one check. Select **Check again** to clear a simulated block. Store launches deliberately fail in the simulation.
 
-The example follows the device language in English and French. The SDK supplies labels for all three modes. In a connected project the body of each message is the text entered in the console.
+The example follows the device language in English and French. The SDK supplies labels for all three modes. Each scenario includes an English original and a French translation. Switch the app language between English and French, then repeat a scenario in all three modes. In a connected project the SDK resolves the published copy independently of its buttons. Missing translations fall back to the original. See the [language contract](../INTEGRATION.md#published-languages).
 
 ## Use a test project
 

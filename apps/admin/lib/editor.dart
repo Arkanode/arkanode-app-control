@@ -24,15 +24,37 @@ class Editor extends StatefulWidget {
   State<Editor> createState() => _EditorState();
 }
 
+class _Translation {
+  _Translation([String? tag, Json? text])
+    : locale = FormInput(text: tag),
+      title = FormInput(text: text?['title']),
+      body = FormInput(text: text?['body'] ?? text?['message']);
+
+  final FormInput locale, title, body;
+
+  String? get tag => canonicalContentLocale(locale.text);
+
+  void dispose() {
+    locale.dispose();
+    title.dispose();
+    body.dispose();
+  }
+}
+
 class _EditorState extends State<Editor> {
   final form = GlobalKey<FormState>();
-  final latest = TextEditingController();
-  final minimum = TextEditingController();
-  final version = TextEditingController();
-  final title = TextEditingController();
-  final body = TextEditingController();
-  final deadline = TextEditingController();
-  final noteBuild = TextEditingController();
+  final latest = FormInput();
+  final minimum = FormInput();
+  final version = FormInput();
+  final title = FormInput();
+  final body = FormInput();
+  final deadline = FormInput();
+  final noteBuild = FormInput();
+  final original = FormInput();
+  final translations = <_Translation>[];
+  bool loaded = false;
+  bool get titled =>
+      feature == ControlFeature.message || feature == ControlFeature.notes;
   int? selectedNotes;
   String style = 'banner';
   Timer? timer;
@@ -62,7 +84,6 @@ class _EditorState extends State<Editor> {
     if (feature == ControlFeature.notes && publishedBuilds.isNotEmpty) {
       selectedNotes = publishedBuilds.first;
     }
-    _load();
     if (feature == ControlFeature.maintenance) {
       timer = Timer.periodic(
         const Duration(minutes: 1),
@@ -71,9 +92,26 @@ class _EditorState extends State<Editor> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!loaded) _load();
+  }
+
   void _load() {
+    loaded = true;
     noteBuild.text = selectedNotes?.toString() ?? '';
     final data = widget.snapshot[item]?.value;
+    original.text = data == null
+        ? Localizations.localeOf(context).languageCode
+        : data['default_locale'] ?? '';
+    for (final t in translations) {
+      t.dispose();
+    }
+    translations.clear();
+    for (final e in (data?['translations'] as Json? ?? {}).entries) {
+      translations.add(_Translation(e.key, e.value));
+    }
     version.text = data?['latest_version'] ?? '';
     latest.text = (data?['latest_build'] ?? '').toString();
     minimum.text = (data?['min_build'] ?? '').toString();
@@ -98,6 +136,10 @@ class _EditorState extends State<Editor> {
   @override
   void dispose() {
     timer?.cancel();
+    for (final t in translations) {
+      t.dispose();
+    }
+    original.dispose();
     for (final c in [
       latest,
       minimum,
@@ -112,27 +154,39 @@ class _EditorState extends State<Editor> {
     super.dispose();
   }
 
-  Change get draft => Change(item, switch (feature) {
-    ControlFeature.update => {
-      'latest_version': version.text.trim(),
-      'latest_build': buildNumber(latest.text),
-      'min_build': minimum.text.trim().isEmpty
-          ? null
-          : (buildNumber(minimum.text) ?? 0),
-      'message': body.text.trim().isEmpty ? null : body.text.trim(),
+  Change get draft => Change(item, {
+    'default_locale':
+        feature == ControlFeature.update && body.text.trim().isEmpty
+        ? null
+        : canonicalContentLocale(original.text),
+    'translations': {
+      for (final t in translations)
+        t.tag ?? '': titled
+            ? {'title': t.title.text.trim(), 'body': t.body.text.trim()}
+            : {'message': t.body.text.trim()},
     },
-    ControlFeature.maintenance => {
-      'message': body.text.trim(),
-      'ends_at': localDate(deadline.text)?.toUtc().toIso8601String(),
-    },
-    ControlFeature.message => {
-      'title': title.text.trim(),
-      'body': body.text.trim(),
-      'presentation': style,
-    },
-    ControlFeature.notes => {
-      'title': title.text.trim(),
-      'body': body.text.trim(),
+    ...switch (feature) {
+      ControlFeature.update => {
+        'latest_version': version.text.trim(),
+        'latest_build': buildNumber(latest.text),
+        'min_build': minimum.text.trim().isEmpty
+            ? null
+            : (buildNumber(minimum.text) ?? 0),
+        'message': body.text.trim().isEmpty ? null : body.text.trim(),
+      },
+      ControlFeature.maintenance => {
+        'message': body.text.trim(),
+        'ends_at': localDate(deadline.text)?.toUtc().toIso8601String(),
+      },
+      ControlFeature.message => {
+        'title': title.text.trim(),
+        'body': body.text.trim(),
+        'presentation': style,
+      },
+      ControlFeature.notes => {
+        'title': title.text.trim(),
+        'body': body.text.trim(),
+      },
     },
   });
 
@@ -143,9 +197,7 @@ class _EditorState extends State<Editor> {
 
   void review() {
     final change = draft;
-    if (!form.currentState!.validate() ||
-        collision ||
-        !change.valid(DateTime.now())) {
+    if (!validateAndFocus(form) || collision || !change.valid(DateTime.now())) {
       setState(() => invalid = true);
       return;
     }
@@ -153,7 +205,7 @@ class _EditorState extends State<Editor> {
   }
 
   Widget input(
-    TextEditingController c,
+    FormInput c,
     String label, {
     bool number = false,
     bool optional = false,
@@ -161,11 +213,13 @@ class _EditorState extends State<Editor> {
     int lines = 1,
     int? maxLength,
     bool readOnly = false,
+    String? Function(String)? validate,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: c,
+        focusNode: c.focus,
         minLines: lines,
         maxLines: lines == 1 ? 1 : lines + 4,
         readOnly: readOnly,
@@ -191,6 +245,13 @@ class _EditorState extends State<Editor> {
             return optional
                 ? null
                 : context.tr('Required', 'Champ obligatoire');
+          }
+          if (validate != null) return validate(s);
+          if (maxLength != null && s.runes.length > maxLength) {
+            return context.tr(
+              'Use at most $maxLength characters.',
+              'Limite de $maxLength caractères.',
+            );
           }
           final n = buildNumber(s);
           if (number && n == null) {
@@ -221,6 +282,160 @@ class _EditorState extends State<Editor> {
     );
   }
 
+  String? languageError(String text) {
+    final tag = canonicalContentLocale(text);
+    if (tag == null) {
+      return context.tr(
+        'Use a code like en, fr-CA or zh-Hant.',
+        'Utilise un code comme en, fr-CA ou zh-Hant.',
+      );
+    }
+    final tags = [
+      canonicalContentLocale(original.text),
+      ...translations.map((t) => t.tag),
+    ];
+    if (tags.where((t) => t == tag).length > 1) {
+      return context.tr(
+        'This language is already in use.',
+        'Cette langue est déjà utilisée.',
+      );
+    }
+    return null;
+  }
+
+  Future<void> removeTranslation(_Translation t) async {
+    if (t.title.text.isNotEmpty || t.body.text.isNotEmpty) {
+      final code = t.tag ?? t.locale.text;
+      final remove = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            context.tr(
+              'Remove translation $code?',
+              'Retirer la traduction $code ?',
+            ),
+          ),
+          content: Text(
+            context.tr(
+              'This removes the text from your draft. The published version stays unchanged until you publish.',
+              'Le texte sera retiré du brouillon. La version publiée reste inchangée jusqu’à la publication.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.tr('Cancel', 'Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(context.tr('Remove', 'Retirer')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || remove != true) return;
+    }
+    translations.remove(t);
+    t.dispose();
+    _changed();
+  }
+
+  List<Widget> languageFields() => [
+    const Divider(height: 28),
+    Semantics(
+      header: true,
+      child: Text(
+        context.tr('Translations', 'Traductions'),
+        style: context.type.titleMedium,
+      ),
+    ),
+    const SizedBox(height: 6),
+    Text(
+      context.tr(
+        'Use language codes such as en, fr or pt-BR. Readers without a matching translation see the original text.',
+        'Utilise des codes comme fr, en ou pt-BR. Sans traduction correspondante, le texte d’origine est affiché.',
+      ),
+      style: context.type.bodySmall?.copyWith(color: muted),
+    ),
+    const SizedBox(height: 16),
+    input(
+      original,
+      context.field('default_locale'),
+      hint: 'en',
+      optional: translations.isEmpty,
+      validate: languageError,
+    ),
+    for (final (index, t) in translations.indexed)
+      Semantics(
+        key: ObjectKey(t),
+        container: true,
+        explicitChildNodes: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      context.tr(
+                        'Translation ${index + 1}',
+                        'Traduction ${index + 1}',
+                      ),
+                      style: context.type.titleSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.tr(
+                    'Remove translation ${t.tag ?? index + 1}',
+                    'Retirer la traduction ${t.tag ?? index + 1}',
+                  ),
+                  onPressed: () => removeTranslation(t),
+                  icon: const Icon(Icons.delete_outline, color: danger),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            input(
+              t.locale,
+              context.tr('Language code', 'Code de langue'),
+              hint: 'fr-CA',
+              validate: languageError,
+            ),
+            if (titled)
+              input(
+                t.title,
+                context.tr('Translated title', 'Titre traduit'),
+                maxLength: 160,
+              ),
+            input(
+              t.body,
+              context.tr('Translated text', 'Texte traduit'),
+              lines: 3,
+              maxLength: feature == ControlFeature.notes ? 12000 : 4000,
+            ),
+          ],
+        ),
+      ),
+    Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.translate, size: 18),
+        label: Text(context.tr('Add translation', 'Ajouter une traduction')),
+        onPressed: () {
+          final t = _Translation();
+          translations.add(t);
+          _changed();
+          t.locale.focus.requestFocus();
+        },
+      ),
+    ),
+    const SizedBox(height: 20),
+  ];
+
   List<Widget> updateFields() {
     final required = requiresLatest(latest.text, minimum.text);
     return [
@@ -230,28 +445,33 @@ class _EditorState extends State<Editor> {
         maxLength: 80,
         hint: '1.5.0',
       ),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: input(
-              latest,
-              context.field('latest_build'),
-              number: true,
-              hint: '150',
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: input(
-              minimum,
-              context.field('min_build'),
-              number: true,
-              optional: true,
-              hint: context.tr('Optional', 'Facultatif'),
-            ),
-          ),
-        ],
+      LayoutBuilder(
+        builder: (context, box) {
+          final newest = input(
+            latest,
+            context.field('latest_build'),
+            number: true,
+            hint: '150',
+          );
+          final min = input(
+            minimum,
+            context.field('min_build'),
+            number: true,
+            optional: true,
+            hint: context.tr('Optional', 'Facultatif'),
+          );
+          if (box.maxWidth < 380 || context.largeText) {
+            return Column(children: [newest, min]);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: newest),
+              const SizedBox(width: 16),
+              Expanded(child: min),
+            ],
+          );
+        },
       ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
@@ -274,10 +494,12 @@ class _EditorState extends State<Editor> {
       const SizedBox(height: 12),
       input(
         body,
-        context.tr('Message · optional', 'Message · facultatif'),
+        translations.isEmpty
+            ? context.tr('Message · optional', 'Message · facultatif')
+            : context.field('message'),
         lines: 3,
         maxLength: 4000,
-        optional: true,
+        optional: translations.isEmpty,
       ),
     ];
   }
@@ -413,15 +635,18 @@ class _EditorState extends State<Editor> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    published
-                        ? context.tr('Published settings', 'Réglages publiés')
-                        : context.tr(
-                            'First publication',
-                            'Première publication',
-                          ),
-                    style: context.type.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      published
+                          ? context.tr('Published settings', 'Réglages publiés')
+                          : context.tr(
+                              'First publication',
+                              'Première publication',
+                            ),
+                      style: context.type.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -438,6 +663,7 @@ class _EditorState extends State<Editor> {
               ControlFeature.maintenance => maintenanceFields(),
               _ => contentFields(),
             },
+            ...languageFields(),
             if (invalid) ...[
               StatusLine(context.problem(Problem.invalid), warning: true),
               const SizedBox(height: 12),
@@ -473,9 +699,16 @@ class _EditorState extends State<Editor> {
         ),
       ),
     );
-    final preview = Preview(change: draft, snapshot: widget.snapshot);
+    final preview = Preview(
+      change: draft,
+      snapshot: widget.snapshot,
+      validLanguages:
+          (original.text.trim().isEmpty ||
+              languageError(original.text) == null) &&
+          translations.every((t) => languageError(t.locale.text) == null),
+    );
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 790
+      builder: (context, box) => box.maxWidth >= 790 && !context.largeText
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -496,6 +729,7 @@ Future<bool> discardDraft(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(
           context.tr(
             'Discard unsaved changes?',

@@ -34,15 +34,105 @@ String _text(Map<String, dynamic> value, String field, int limit) {
   return text;
 }
 
+/// Normalizes language, optional script and optional region, e.g. zh-Hant-TW.
+/// Returns null for a missing or unsupported tag.
+String? canonicalContentLocale(String? input) {
+  final match = RegExp(
+    r'^([a-zA-Z]{2,3})(?:[-_]([a-zA-Z]{4}))?(?:[-_]([a-zA-Z]{2}|[0-9]{3}))?$',
+  ).firstMatch(input?.trim() ?? '');
+  if (match == null) return null;
+  final script = match[2];
+  return [
+    match[1]!.toLowerCase(),
+    if (script != null)
+      script[0].toUpperCase() + script.substring(1).toLowerCase(),
+    ?match[3]?.toUpperCase(),
+  ].join('-');
+}
+
 /// One published item. An empty successful lookup is represented by null.
 sealed class ControlContent {
-  const ControlContent._();
+  const ControlContent._(this.locale, this._variants);
+
+  /// The language of this copy. Older publications may have no language tag.
+  final String? locale;
+  final Map<String, ControlContent> _variants;
+
+  ControlContent _resolve(String? requested) {
+    final tag = canonicalContentLocale(requested);
+    if (tag == null || _variants.isEmpty) return this;
+    final parts = tag.split('-');
+    for (final candidate in [
+      tag,
+      if (parts.length == 3) '${parts.first}-${parts[1]}',
+      if (parts.length == 3) '${parts.first}-${parts.last}',
+      parts.first,
+    ]) {
+      if (candidate == locale) return this;
+      final variant = _variants[candidate];
+      if (variant != null) return variant;
+    }
+    return this;
+  }
 
   static ControlContent parse(
     ControlFeature feature,
     Map<String, dynamic> value, {
     int? build,
   }) {
+    final original = value['default_locale'];
+    if (original != null &&
+        (original is! String || canonicalContentLocale(original) != original)) {
+      throw const FormatException('Invalid default locale.');
+    }
+    final raw = value.containsKey('translations')
+        ? value['translations']
+        : const <String, dynamic>{};
+    if (raw is! Map<String, dynamic> || raw.isNotEmpty && original == null) {
+      throw const FormatException(
+        'Expected translations and an original language.',
+      );
+    }
+    final variants = <String, ControlContent>{};
+    final titled =
+        feature == ControlFeature.message || feature == ControlFeature.notes;
+    for (final entry in raw.entries) {
+      final tag = entry.key;
+      final fields = entry.value;
+      if (canonicalContentLocale(tag) != tag ||
+          tag == original ||
+          fields is! Map<String, dynamic> ||
+          fields.length != (titled ? 2 : 1)) {
+        throw const FormatException('Invalid translation.');
+      }
+      // Only text may vary. Never overlay untrusted keys on the policy.
+      final translated = <String, dynamic>{
+        ...value,
+        if (titled) ...{
+          'title': _text(fields, 'title', 160),
+          'body': _text(
+            fields,
+            'body',
+            feature == ControlFeature.notes ? 12000 : 4000,
+          ),
+        } else
+          'message': _text(fields, 'message', 4000),
+      };
+      variants[tag] = _parse(feature, translated, build, tag, const {});
+    }
+    if (variants.isNotEmpty && feature == ControlFeature.update) {
+      _text(value, 'message', 4000);
+    }
+    return _parse(feature, value, build, original, variants);
+  }
+
+  static ControlContent _parse(
+    ControlFeature feature,
+    Map<String, dynamic> value,
+    int? build,
+    String? locale,
+    Map<String, ControlContent> variants,
+  ) {
     switch (feature) {
       case ControlFeature.update:
         final latest = checkedBuild(value['latest_build']);
@@ -64,6 +154,8 @@ sealed class ControlContent {
           message is String && message.trim().isNotEmpty
               ? message.trim()
               : null,
+          locale,
+          variants,
         );
       case ControlFeature.maintenance:
         final raw = _text(value, 'ends_at', 40);
@@ -82,7 +174,12 @@ sealed class ControlContent {
             'Expected an absolute maintenance deadline.',
           );
         }
-        return Maintenance._(_text(value, 'message', 4000), end);
+        return Maintenance._(
+          _text(value, 'message', 4000),
+          end,
+          locale,
+          variants,
+        );
       case ControlFeature.message:
         final style = switch (value['presentation']) {
           'banner' => MessageStyle.banner,
@@ -96,6 +193,8 @@ sealed class ControlContent {
           _text(value, 'title', 160),
           _text(value, 'body', 4000),
           style,
+          locale,
+          variants,
         );
       case ControlFeature.notes:
         final target = checkedBuild(build ?? value['build']);
@@ -107,6 +206,8 @@ sealed class ControlContent {
           target,
           _text(value, 'title', 160),
           _text(value, 'body', 12000),
+          locale,
+          variants,
         );
     }
   }
@@ -118,6 +219,8 @@ final class UpdatePolicy extends ControlContent {
     this.latestBuild,
     this.minBuild,
     this.message,
+    super.locale,
+    super._variants,
   ) : super._();
   final String latestVersion;
   final int latestBuild;
@@ -126,14 +229,21 @@ final class UpdatePolicy extends ControlContent {
 }
 
 final class Maintenance extends ControlContent {
-  const Maintenance._(this.message, this.endsAt) : super._();
+  const Maintenance._(this.message, this.endsAt, super.locale, super._variants)
+    : super._();
   final String message;
   final DateTime endsAt;
 }
 
 final class Announcement extends ControlContent {
-  const Announcement._(this.publicationId, this.title, this.body, this.style)
-    : super._();
+  const Announcement._(
+    this.publicationId,
+    this.title,
+    this.body,
+    this.style,
+    super.locale,
+    super._variants,
+  ) : super._();
   final String publicationId;
   final String title;
   final String body;
@@ -141,7 +251,13 @@ final class Announcement extends ControlContent {
 }
 
 final class ReleaseNotes extends ControlContent {
-  const ReleaseNotes._(this.build, this.title, this.body) : super._();
+  const ReleaseNotes._(
+    this.build,
+    this.title,
+    this.body,
+    super.locale,
+    super._variants,
+  ) : super._();
   final int build;
   final String title;
   final String body;
@@ -186,7 +302,14 @@ final class AppDecision {
   static const allow = AppDecision._(DecisionKind.allow, null);
 
   final DecisionKind kind;
+
+  /// Original publication. Keep the decision itself for presented and dismiss.
   final ControlContent? content;
+
+  /// Resolves a whole translation without changing eligibility or display state.
+  /// Tries exact, language with script, language with region, language, original.
+  ControlContent? contentFor(String? locale) => content?._resolve(locale);
+
   bool get blocksAccess =>
       kind == DecisionKind.maintenance || kind == DecisionKind.requiredUpdate;
 }

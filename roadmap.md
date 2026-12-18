@@ -105,6 +105,7 @@ Steps 4 and 6 can proceed in parallel once step 3 is complete. Check off each ta
 
 - [x] Initialize `apps/admin/`, connect it to the team’s Supabase project, and clearly identify the active environment.
 - [x] Handle sign-in, sign-out, session expiration, and access denial. Distinguish an empty list from a network error or insufficient permissions.
+- [x] Reject non-loopback HTTP before macOS sign-in. Verify the [console and SDK regressions](docs/verification.md#project-url-checks) and retain Android debug access to the emulator host.
 - [x] List the apps the administrator can manage and show iOS and Android settings separately. Allow a first publication on an authorized target with no existing data. Keep the selected app and platform visible across all five sections.
 - [x] Verify keyboard navigation, readability, and layout as the window resizes.
 
@@ -179,6 +180,16 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 - [x] Backport the macOS sign-in guard and cover URL rejection, loopback and project labels.
 - [x] Verify the Android wrapper and Gradle distribution, and keep vulnerable bundled mail capture disabled. Test optional Mailpit 1.35.1 on loopback.
 - [x] Add [Flutter and database checks](.github/workflows/ci.yml), [dependency monitoring](.github/dependabot.yml) and [private reporting instructions](SECURITY.md). See the [release checks](docs/release-1.0.1.md) for the scope of local testing.
+
+## Unreleased — Translated publications and accessibility
+
+- [x] Apply an [additive migration](supabase/migrations/20261217213411_localized_content.sql) to store public text by language. Preserve untagged items, publication identity, private history and restores.
+- [x] Use the same locale fallback in the SDK gate, custom builders, direct API, offline cache and console preview. Keep eligibility independent of language.
+- [x] Edit complete language variants and review per-language differences before publishing or restoring.
+- [x] Audit the SDK and macOS console. Add regression tests for keyboard focus, named controls, zoom, contrast, language, reading direction and iOS scrolling.
+- [ ] Complete physical-device and spoken screen-reader checks with VoiceOver and TalkBack before making broader accessibility claims.
+
+The [verification record](docs/verification.md) separates these results from the 1.0.1 patch. See the [audit](docs/accessibility.md) for reproduction steps and limits.
 
 ## 💡 Ideas beyond V1
 
