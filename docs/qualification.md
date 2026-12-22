@@ -4,10 +4,11 @@ Record the tested commit, platform and OS, tool versions, environment type, outc
 
 ## Build and review
 
-- [ ] Run the [CI workflow](../.github/workflows/ci.yml) on the candidate. Verify Flutter, Android debug and release, iOS Simulator, macOS, SQL fresh and upgrade paths, links, history scan and package validation. Check [local results](verification.md) separately.
+- [x] Run the [CI workflow](../.github/workflows/ci.yml) on the candidate. Verify Flutter, Android debug and release, iOS Simulator, macOS, SQL fresh and upgrade paths, links, history scan and package validation. See [the verified run and local results](verification.md). Repeat on the final release commit.
 - [ ] Review the [database access tests](../supabase/tests/contract.sql) and confirm administrator scope, public reads, private history, stale restore rejection and failed audit rollback with a second reviewer.
 - [ ] Check open dependency alerts and verify private reporting from a non-maintainer account without submitting a report. Confirm the [security contact](../SECURITY.md) works before announcing.
-- [ ] Run `./tool/scan-secrets.sh` in a full clone. Run it again with the extracted distribution directory as its argument to cover the final files. Investigate matches privately and rotate exposed credentials before release.
+- [x] Scan the full clone and extracted source and SDK directories in CI with `./tool/scan-secrets.sh`.
+- [ ] Repeat with the extracted final distribution directory as the argument, including any signed binaries. Investigate matches privately and rotate exposed credentials before release.
 - [ ] Install the extracted SDK in a clean host. Test the [quick start](../packages/arkanode_app_control/README.md) with updates alone, then all features. Verify licenses, notices, the example and the checksums.
 
 ## Two independent hosted projects

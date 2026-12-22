@@ -196,7 +196,7 @@ The [verification record](docs/verification.md) separates these results from the
 - [x] Align the SDK, console, application locks, changelogs and [release notes](docs/release-1.1.0.md). Add [contributor instructions](CONTRIBUTING.md) and [architecture](docs/architecture.md).
 - [x] Exercise the SQL upgrade fixture with a pre-translation announcement, restore and preserved dismissal identity in embedded PostgreSQL. See [verification](docs/verification.md).
 - [x] Verify the local source and SDK archives, including a clean Flutter host with simulated platforms.
-- [ ] Run the expanded [CI](.github/workflows/ci.yml) with the pinned Flutter and Supabase versions, native builds, full-history Gitleaks scan and SDK dry run.
+- [x] Run the expanded [CI](.github/workflows/ci.yml) with the pinned Flutter and Supabase versions, native builds, full-history Gitleaks scan and SDK dry run. All five jobs passed on 22 December 2026. See the [CI results](docs/verification.md#github-actions).
 - [ ] Complete [hosted setup, device, store and accessibility qualification](docs/qualification.md) and a second permissions review.
 - [ ] Publish approved source and SDK archives with checksums. Track pub.dev and Developer ID signed, notarized Mac distribution independently.
 
