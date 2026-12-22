@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Select published copy by language, script and region in the gate, all four builders and the direct API. Existing callers can still read the original from `decision.content`.
 - Add `AppControlText` for translated text, keyboard dismissal for optional dialogs, guarded focus restoration and an accessible banner above the host.

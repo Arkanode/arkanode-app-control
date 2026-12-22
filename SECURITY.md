@@ -10,6 +10,6 @@ Test only on a local instance or a dedicated project you control. A required upd
 
 ## Supported versions
 
-Security fixes target the latest stable source on `main` and are merged into `develop`. Use the latest patch of the current stable release. Development snapshots and older tags are available for comparison. Check the [release notes](docs/release-1.0.1.md) for upgrade instructions.
+Security fixes target the latest stable source on `main` and are merged into `develop`. Use the latest patch of the current stable release. Development snapshots and older tags are available for comparison. See the [1.0.1 security update](docs/release-1.0.1.md) and [1.1.0 candidate notes](docs/release-1.1.0.md). A candidate is still under evaluation.
 
 If a credential may have been exposed, revoke or rotate it at the provider immediately. Review administrator grants and change history. The SDK controls presentation. Protect sensitive operations separately on the server.

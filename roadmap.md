@@ -181,7 +181,7 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 - [x] Verify the Android wrapper and Gradle distribution, and keep vulnerable bundled mail capture disabled. Test optional Mailpit 1.35.1 on loopback.
 - [x] Add [Flutter and database checks](.github/workflows/ci.yml), [dependency monitoring](.github/dependabot.yml) and [private reporting instructions](SECURITY.md). See the [release checks](docs/release-1.0.1.md) for the scope of local testing.
 
-## Unreleased — Translated publications and accessibility
+## 1.1.0 candidate — Translated publications and accessibility
 
 - [x] Apply an [additive migration](supabase/migrations/20261217213411_localized_content.sql) to store public text by language. Preserve untagged items, publication identity, private history and restores.
 - [x] Use the same locale fallback in the SDK gate, custom builders, direct API, offline cache and console preview. Keep eligibility independent of language.
@@ -190,6 +190,15 @@ Once the behavior is stable, turn the development notes into two setup paths tha
 - [ ] Complete physical-device and spoken screen-reader checks with VoiceOver and TalkBack before making broader accessibility claims.
 
 The [verification record](docs/verification.md) separates these results from the 1.0.1 patch. See the [audit](docs/accessibility.md) for reproduction steps and limits.
+
+## 1.1.0 distribution
+
+- [x] Align the SDK, console, application locks, changelogs and [release notes](docs/release-1.1.0.md). Add [contributor instructions](CONTRIBUTING.md) and [architecture](docs/architecture.md).
+- [x] Exercise the SQL upgrade fixture with a pre-translation announcement, restore and preserved dismissal identity in embedded PostgreSQL. See [verification](docs/verification.md).
+- [x] Verify the local source and SDK archives, including a clean Flutter host with simulated platforms.
+- [ ] Run the expanded [CI](.github/workflows/ci.yml) with the pinned Flutter and Supabase versions, native builds, full-history Gitleaks scan and SDK dry run.
+- [ ] Complete [hosted setup, device, store and accessibility qualification](docs/qualification.md) and a second permissions review.
+- [ ] Publish approved source and SDK archives with checksums. Track pub.dev and Developer ID signed, notarized Mac distribution independently.
 
 ## 💡 Ideas beyond V1
 

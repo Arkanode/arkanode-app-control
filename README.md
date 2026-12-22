@@ -1,8 +1,15 @@
 # Arkanode App Control
 
+[![CI on main](https://github.com/Arkanode/arkanode-app-control/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arkanode/arkanode-app-control/actions/workflows/ci.yml)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Source candidate 1.1.0](https://img.shields.io/badge/candidate-1.1.0-orange)](docs/release-1.1.0.md)
+![SDK for iOS and Android, console for macOS](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20macOS-555)
+
 Control app updates, maintenance, in-app messages and release notes on iOS and Android. A Flutter SDK reads published settings from **your Supabase project**. A macOS console lets your team preview a change, publish it and restore a previous revision.
 
 ![macOS console comparing a published Android update policy with the experience on build 149](docs/images/admin.png)
+
+**Trying the source?** This checkout prepares 1.1.0. Use the [release notes](docs/release-1.1.0.md) for compatibility and the [qualification checklist](docs/qualification.md) for outstanding checks. See [GitHub Releases](https://github.com/Arkanode/arkanode-app-control/releases) for published downloads. You can run the example directly from this repository.
 
 ## Try it without an account
 
@@ -47,11 +54,11 @@ The SDK works before login and leaves the host’s Auth session alone. It uses i
 
 Write the original once and add translations in the [console](apps/admin/README.md#publish-translations). Preview a specific language before publishing. A reader using `fr-CA` sees the Canadian French translation when available, then French, then the original. The SDK keeps language changes independent of access decisions and prior dismissals. No translation service is required.
 
-The current source requires [three migrations](docs/supabase-setup.md#2-install-the-schema-once) for the updated console. The [accessibility report](docs/accessibility.md) records automated and native checks, fixes and remaining device work. The 1.0.1 security release uses the two original migrations. Translated publications are available on `develop`.
+The current source requires [three migrations](docs/supabase-setup.md#2-install-the-schema-once) for the updated console. The [accessibility report](docs/accessibility.md) records automated and native checks, fixes and remaining device work. The 1.0.1 security release uses the two original migrations. Apply the third migration before upgrading the console from 1.0.1.
 
 ## Development
 
-See the [1.0.1 security update](docs/release-1.0.1.md) for upgrade instructions. Report security issues through the [private reporting process](SECURITY.md).
+Read the [architecture](docs/architecture.md), [changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md). For questions and bug reports see [support](SUPPORT.md) and the [code of conduct](CODE_OF_CONDUCT.md). Report security issues through the [private reporting process](SECURITY.md).
 
 See the [vision](vision.md), [roadmap and later ideas](roadmap.md), [development guidelines](agents.md), [local Supabase commands](supabase/README.md) and [verification record](docs/verification.md). The console and example support English and French. The SDK can use host-supplied translations.
 

@@ -1,0 +1,22 @@
+name: Feature request
+description: Describe a use case and its effect on existing apps.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who needs this and what are they trying to do?
+      description: Use fictional examples and omit credentials or private data.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior and alternatives
+      description: Include offline behavior, access decisions and migration impact if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How could we verify the result?
