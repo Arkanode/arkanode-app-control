@@ -22,7 +22,7 @@ curl -fsSL --retry 2 --max-time 90 \
   -o "$work/scanner.tar.gz"
 echo "$digest  $work/scanner.tar.gz" | shasum -a 256 -c -
 tar -xzf "$work/scanner.tar.gz" -C "$work" gitleaks
-"$work/gitleaks" git --redact --log-opts="--all" .
+"$work/gitleaks" git --redact --log-opts="--all --diff-merges=first-parent" .
 if [[ $# -gt 0 ]]; then
   "$work/gitleaks" dir --redact "$1"
 fi

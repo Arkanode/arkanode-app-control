@@ -75,6 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install Supabase CLI 3.6.0
         working-directory: ${{ runner.temp }}
@@ -85,7 +86,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Start upgrade rehearsal with the 1.0.1 schema
         if: matrix.upgrade
-        run: mv supabase/migrations/20261217213411_localized_content.sql "$RUNNER_TEMP/"
+        run: git restore --source=refs/tags/v1.0.1 --staged --worktree -- supabase/migrations
       - name: Apply migrations to a fresh local stack
         run: |
           supabase config validate
@@ -110,8 +111,8 @@ jobs:
                              check=True)
           if os.environ["UPGRADE"] == "true":
               test_sql("before_upgrade")
-              migration = "20261217213411_localized_content.sql"
-              os.rename(os.path.join(os.environ["RUNNER_TEMP"], migration), "supabase/migrations/" + migration)
+              subprocess.run(["git", "restore", "--source=HEAD", "--staged", "--worktree", "--",
+                              "supabase/migrations"], check=True)
               subprocess.run(["supabase", "migration", "up"], check=True)
               test_sql("after_upgrade")
           test_sql("contract")

@@ -20,6 +20,13 @@ The candidate uses SDK 1.1.0 and console 1.1.0+3. The [qualification checklist](
 
 These jobs build and verify locally on the runners. They do not publish artifacts, sign with Developer ID, notarize or install from a store.
 
+### Release workflow regression checks
+
+On 22 December 2026, two disposable repositories exercised the corrected [workflow](../.github/workflows/ci.yml) and [scanner](../tool/scan-secrets.sh).
+
+- **Upgrade** — In the candidate checkout, a deliberately edited historical migration would fail if executed. A fourth migration required the original announcement and the new translation column. The starting migration directory matched the `v1.0.1` tag exactly. Supabase CLI 3.6.0 applied the localization migration followed by the fourth migration on a local native stack. The upgrade assertions and SQL contract passed.
+- **History** — A synthetic token appeared only in a merge resolution and was removed in the next commit. Gitleaks 8.30.1 reported zero findings with `--all` alone and one with `--all --diff-merges=first-parent`.
+
 ### Additional local checks
 
 | Check | Result and boundary |
