@@ -2,7 +2,36 @@
 
 Local checks on 17 December 2026 used fictional data, local Supabase CLI 3.6.0 with PostgreSQL 17, Flutter 3.50.2, Dart 3.14.2, macOS 27.3 on Apple silicon and Xcode 27.3. No customer project, private signing identity or live policy was involved.
 
-## Current source after 1.0.0
+## 1.1.0 candidate checks on 22 December 2026
+
+The candidate uses SDK 1.1.0 and console 1.1.0+3. The [qualification checklist](qualification.md) tracks the remaining release work.
+
+### GitHub Actions
+
+[Run 51002898908](https://github.com/Arkanode/arkanode-app-control/actions/runs/51002898908) passed all five jobs on [96f7544](https://github.com/Arkanode/arkanode-app-control/commit/96f75443c1216aa4a306784cb2107a243999ba972d274ba899b19cf6ba7a3843). The first attempt on the previous commit failed before any jobs started. The Apple job now installs the verified Flutter revision directly.
+
+| Job | Verified result |
+| --- | --- |
+| Flutter 3.50.2 | Application lockfiles, formatting, analysis and standard Flutter tests passed for all three modules. The SDK publication dry run reported zero warnings. Both debug and release example APKs built. |
+| Supabase SQL | Fresh local stack using CLI 3.6.0, three migrations, client settings check and SQL contract passed. |
+| Supabase upgrade | The two-migration 1.0.1 fixture, localized migration, identity and history checks, restore and full SQL contract passed on a separate local stack. |
+| Release files and history | The link and version checks, source and SDK archives and checksums passed. Gitleaks reported no matches in the scanned Git history and extracted source and SDK directories. |
+| iOS Simulator and macOS archives | The example compiled for iOS Simulator. The macOS release package passed both architecture checks, local signature verification, version, license and notice checks. All three archive checksums passed. |
+
+These jobs build and verify locally on the runners. They do not publish artifacts, sign with Developer ID, notarize or install from a store.
+
+### Additional local checks
+
+| Check | Result and boundary |
+| --- | --- |
+| Flutter 3.50.3 and Dart 3.14.3 on Apple silicon | Both application lockfiles resolved offline with enforcement. Formatting and analysis passed for all three modules. The x86_64 3.50.2 toolchain could not initialize in the restricted environment. CI retains 3.50.2. |
+| Flutter tests | All 77 tests passed across ten test files, with 48 SDK, 8 example and 21 console tests. Each file was compiled with the Flutter frontend and run directly by `flutter_tester` with assertions and test fonts. The standard `flutter test` runner could not bind a local socket. Repeat it in CI. |
+| PostgreSQL | The SQL contract passed on a new schema and an upgrade from the two 1.0.1 migrations using PostgreSQL 17.5 in PGlite 0.3.16 with simulated roles, Auth table and identity function. The [original announcement](../supabase/tests/before_upgrade.sql) survived the migration, translation and [restore checks](../supabase/tests/after_upgrade.sql). This does not test Supabase services or hosted Auth. |
+| Source archives | Both source archives passed checksum, license, third-party notice and SDK file comparison checks. An independent Flutter project resolved the extracted SDK offline. Its quick start compiled and three smoke tests passed for widget construction, update-only defaults and store destinations with injected iOS and Android platforms. No device or store connection was used. |
+| Native builds and services | Gradle socket creation, Xcode package resolution and the native Supabase runtime were blocked by the local environment. See the runner results above for build coverage. Hosted workflows and physical phones remain unverified. |
+| External checks | The SDK dry run listed the package, license, third-party notices and wrapper, then failed to reach pub.dev. Gitleaks could not be downloaded. Both checks subsequently passed on GitHub Actions. |
+
+## Multilingual source before 1.1.0
 
 The [accessibility audit](accessibility.md) records the findings, fixes, native checks and remaining manual work. The Flutter and database versions above also apply to this pass.
 
@@ -34,22 +63,7 @@ On an Android API 36 emulator, a separate Flutter 3.50.3 debug check accepted `h
 | [Database](../supabase/tests/contract.sql) | SQL contract passed on a new local project and an upgraded one. Unauthorized users could neither change content nor read history. Stale and cross-target restores, expired maintenance and a forced audit failure did not change live settings. |
 | Concurrent publishers | Two real HTTP requests for the first publication returned one successful revision and one revision conflict. Both a signed-in non-administrator and an unsigned client could read published content. Neither could write it. |
 
-To repeat the offline suite from the repository root, run these commands. The [live workflow instructions](../apps/admin/README.md) require a separate disposable project.
-
-```sh
-set -e
-for module in packages/arkanode_app_control packages/arkanode_app_control/example apps/admin
-do
-  (
-    cd "$module"
-    flutter pub get
-    dart format --output=none --set-exit-if-changed lib test
-    flutter analyze
-    flutter test
-  )
-done
-dart format --output=none --set-exit-if-changed apps/admin/tool
-```
+To repeat the suite from the repository root, follow the [contribution guide](../CONTRIBUTING.md). The [live workflow instructions](../apps/admin/README.md) require a separate disposable project.
 
 All three modules passed formatting and static analysis. Tests exercise deep links, restored routes, large text, labeled controls, preserved drafts, and failure to open a store. Additional regression cases cover out-of-order network responses, skipped releases, downgrade, release notes waiting behind maintenance, withdrawal of a queued message, and multiple deferrals across a rollback.
 

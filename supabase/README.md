@@ -104,6 +104,10 @@ The [first migration](migrations/20261217190452_create_app_control_private_schem
 
 To check an isolated local test database, run [contract.sql](tests/contract.sql) as the database owner in Studio's SQL editor. Expect `App Control database checks passed`. The test creates temporary fixtures and an audit failure trigger in a rolled-back transaction. Never run this test against live data.
 
+### CI upgrade fixture
+
+Only in a disposable local stack, start from the first two migrations. The [upgrade fixture](tests/before_upgrade.sql) commits a fictional account, grant and announcement. Apply the localized migration, run the [upgrade assertions](tests/after_upgrade.sql), then the [SQL contract](tests/contract.sql). The assertions roll back the temporary translation and restore. The fixture stays in that disposable stack. The [workflow](../.github/workflows/ci.yml) checks the loopback database origin and runs a separate fresh installation alongside the upgrade. Never apply these test files to a hosted project.
+
 ## Connect a test device
 
 - **iOS Simulator on the Mac** uses the generated device URL as is.

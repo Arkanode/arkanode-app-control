@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem with fictional data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Report vulnerabilities privately via [SECURITY.md](https://github.com/Arkanode/arkanode-app-control/blob/main/SECURITY.md). Remove credentials, project URLs and personal data."
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options: [Flutter SDK, Example, macOS console, Supabase, Documentation, Other]
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version or commit, operating system and relevant tools
+      placeholder: "Include Flutter, device or simulator, installed build and last migration if applicable."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include integration mode, enabled features and fictional policy values.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

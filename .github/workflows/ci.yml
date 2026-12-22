@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/**']
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ jobs:
   flutter:
     name: Flutter
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,8 +49,25 @@ jobs:
             )
           done
 
+      - name: Validate the public SDK package
+        working-directory: packages/arkanode_app_control
+        run: dart pub publish --dry-run
+      - name: Build the Android example in debug and release modes
+        working-directory: packages/arkanode_app_control/example
+        run: |
+          flutter build apk --debug --no-pub
+          flutter build apk --release --no-pub
+
   sql:
-    name: Supabase SQL
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Supabase SQL
+            upgrade: false
+          - name: Supabase upgrade
+            upgrade: true
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -66,12 +83,17 @@ jobs:
           echo 'cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  cli.tar.gz' | sha256sum -c -
           tar -xzf cli.tar.gz supabase
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Start upgrade rehearsal with the 1.0.1 schema
+        if: matrix.upgrade
+        run: mv supabase/migrations/20261217213411_localized_content.sql "$RUNNER_TEMP/"
       - name: Apply migrations to a fresh local stack
         run: |
           supabase config validate
           supabase start --runtime native --eager --frozen --output-format json > /dev/null
           ./supabase/local-env.sh dev > /dev/null
       - name: Test grants, RLS, history and rollback
+        env:
+          UPGRADE: ${{ matrix.upgrade }}
         shell: python
         run: |
           import json, os, subprocess
@@ -83,4 +105,56 @@ jobs:
               raise SystemExit("Expected an isolated local database")
           os.environ.update(PGHOST=db.hostname, PGPORT=str(db.port), PGUSER=unquote(db.username),
                             PGPASSWORD=unquote(db.password), PGDATABASE=db.path[1:])
-          os.execlp("psql", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "supabase/tests/contract.sql")
+          def test_sql(name):
+              subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", f"supabase/tests/{name}.sql"],
+                             check=True)
+          if os.environ["UPGRADE"] == "true":
+              test_sql("before_upgrade")
+              migration = "20261217213411_localized_content.sql"
+              os.rename(os.path.join(os.environ["RUNNER_TEMP"], migration), "supabase/migrations/" + migration)
+              subprocess.run(["supabase", "migration", "up"], check=True)
+              test_sql("after_upgrade")
+          test_sql("contract")
+
+  release_checks:
+    name: Release files and history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 tool/check_release.py
+      - run: ./tool/package.sh --source-only
+      - name: Scan history and extracted source and SDK
+        run: |
+          mkdir "$RUNNER_TEMP/extracted"
+          for file in dist/*/*.tar.gz; do
+            tar -xzf "$file" -C "$RUNNER_TEMP/extracted"
+          done
+          ./tool/scan-secrets.sh "$RUNNER_TEMP/extracted"
+
+  apple:
+    name: iOS Simulator and macOS archives
+    if: github.base_ref == 'main' || startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Flutter 3.50.2 from the verified SDK revision
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git flutter
+          test "$(git -C flutter rev-parse HEAD)" = 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter/bin/flutter precache --ios --macos
+      - name: Build and verify the local macOS package
+        run: ./tool/package.sh
+      - name: Build the iOS example
+        working-directory: packages/arkanode_app_control/example
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build ios --simulator --debug --no-pub

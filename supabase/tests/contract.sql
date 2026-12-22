@@ -3,6 +3,28 @@ begin;
 set local plpgsql.check_asserts = on;
 set local timezone = 'UTC';
 
+-- Check effective grants, including inherited privileges, on every table.
+do $$
+declare
+  client text;
+  relation regclass;
+begin
+  foreach client in array array['anon','authenticated'] loop
+    assert not has_schema_privilege(client,'app_control_private','USAGE');
+    foreach relation in array array[
+      'public.app_update_policies'::regclass, 'public.app_maintenance'::regclass,
+      'public.app_messages'::regclass, 'public.app_release_notes'::regclass,
+      'app_control_private.admins'::regclass, 'app_control_private.history'::regclass
+    ] loop
+      assert (select relrowsecurity from pg_class where oid=relation);
+      assert has_table_privilege(client,relation,'SELECT') =
+        (select relnamespace='public'::regnamespace from pg_class where oid=relation);
+      assert not has_table_privilege(client,relation,'INSERT,UPDATE,DELETE,TRUNCATE');
+      assert not has_any_column_privilege(client,relation,'INSERT,UPDATE');
+    end loop;
+  end loop;
+end $$;
+
 insert into auth.users (id,email) values
   ('72000000-0000-4000-8000-000000000001','admin@example.invalid'),
   ('72000000-0000-4000-8000-000000000002','reader@example.invalid');
