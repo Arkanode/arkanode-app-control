@@ -144,10 +144,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          flutter-version: '3.50.2'
-          channel: stable
+      - name: Install Flutter 3.50.2 from the verified SDK revision
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git flutter
+          test "$(git -C flutter rev-parse HEAD)" = 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter/bin/flutter precache --ios --macos
       - name: Build and verify the local macOS package
         run: ./tool/package.sh
       - name: Build the iOS example
