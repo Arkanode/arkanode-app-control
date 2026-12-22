@@ -197,6 +197,8 @@ The [verification record](docs/verification.md) separates these results from the
 - [x] Exercise the SQL upgrade fixture with a pre-translation announcement, restore and preserved dismissal identity in embedded PostgreSQL. See [verification](docs/verification.md).
 - [x] Verify the local source and SDK archives, including a clean Flutter host with simulated platforms.
 - [x] Run the expanded [CI](.github/workflows/ci.yml) with the pinned Flutter and Supabase versions, native builds, full-history Gitleaks scan and SDK dry run. All five jobs passed on 22 December 2026. See the [CI results](docs/verification.md#github-actions).
+- [x] Prepare the GitHub release draft for `v1.1.0` from [tested commit `1f48a95`](https://github.com/Arkanode/arkanode-app-control/actions/runs/51004368667). On 22 December 2026, both source archives and `SHA256SUMS` downloaded from the draft matched a fresh local build byte for byte. Repeat these checks if the release commit changes.
+- [x] Verify that the upgrade starts from the released `v1.0.1` migrations and the history scan covers merge resolutions. See the [regression checks](docs/verification.md#release-workflow-regression-checks).
 - [ ] Complete [hosted setup, device, store and accessibility qualification](docs/qualification.md) and a second permissions review.
 - [ ] Publish approved source and SDK archives with checksums. Track pub.dev and Developer ID signed, notarized Mac distribution independently.
 
